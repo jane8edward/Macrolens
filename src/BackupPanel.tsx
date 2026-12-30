@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Database, Download, Upload } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { saveBackup } from './backupFile'
@@ -65,7 +64,7 @@ export function BackupPanel() {
     start()
     try {
       const text=await exportBackup(db)
-      const filename='肌食记-'+dateKey()+'-'+new Date().toTimeString().slice(0,8).replaceAll(':','')+'.json'
+      const filename='小食简记-'+dateKey()+'-'+new Date().toTimeString().slice(0,8).replaceAll(':','')+'.json'
       setMessage(await saveBackup(filename,text))
     } catch {setError('导出失败，请检查本地存储后重试。')}
     finally {setBusy(false)}
@@ -82,16 +81,16 @@ export function BackupPanel() {
         if(Math.max(img.naturalWidth,img.naturalHeight)>512)throw Error()
       }
       setPreview({data,count:(await newRecords(db,data)).length})
-    } catch {setError('无法读取备份。请选用肌食记导出的完整 JSON 文件，本机数据没有改变。')}
+    } catch {setError('无法读取备份。请选择完整的饮食备份 JSON 文件，本机数据没有改变。')}
     finally {setBusy(false)}
   }
   return <section className="panel backup-panel">
-    <h2><Database/>本地备份</h2>
+    <h2>本地备份</h2>
     <strong>共 {count ?? '…'} 条饮食记录</strong>
     <p>JSON 包含记录、缩略图、体重和两套目标，不含密钥。文件未加密，请妥善保管。换设备或清除网站数据前请先导出。</p>
     <div className="action-row">
-      <button className="secondary" disabled={busy} onClick={download}><Download size={17}/>导出备份</button>
-      <button className="secondary" disabled={busy} onClick={()=>file.current?.click()}><Upload size={17}/>导入备份</button>
+      <button className="secondary" disabled={busy} onClick={download}>导出备份</button>
+      <button className="secondary" disabled={busy} onClick={()=>file.current?.click()}>导入备份</button>
     </div>
     <input ref={file} type="file" hidden accept=".json,application/json" aria-label="选择备份文件"
       onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void read(f)}}/>

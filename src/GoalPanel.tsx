@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Target as TargetIcon, WandSparkles } from 'lucide-react'
 import { db } from './db'
 import { fields, goalSchema, inputValue, labels, modes, recommend, units, type Goals, type Mode } from './goals'
 
@@ -56,7 +55,7 @@ export function GoalPanel({plan}:{plan:Goals}) {
     finally {setBusy(false)}
   }
   return <section className="panel goal-panel" aria-label="每日目标">
-    <h2><TargetIcon/>每日目标</h2>
+    <h2>每日目标</h2>
     <div className="switches" role="group" aria-label="选择目标模式">
       {modes.map(m=><button key={m} disabled={busy} aria-pressed={m===mode} onClick={()=>change({mode:m})}>{m}</button>)}
     </div>
@@ -64,8 +63,8 @@ export function GoalPanel({plan}:{plan:Goals}) {
     <div className="goal-fields">
       <label>体重 (kg)<input value={form.weight} disabled={busy} inputMode="decimal" placeholder="选填"
         onChange={e=>change({weight:e.target.value})}/></label>
-      {mode==='增肌' ? <button disabled={busy} className="recommend" onClick={suggest}><WandSparkles size={16}/>一键推荐</button> :
-        <div className="cut-hint">减脂模式会优先显示热量进度。</div>}
+      {mode==='增肌' ? <button disabled={busy} className="recommend" onClick={suggest}>一键推荐</button> :
+        <div className="cut-hint">减脂目标单独保存。</div>}
       {fields.map(key=><label key={key}>{labels[key]}目标 ({units[key]})
         <input inputMode="decimal" disabled={busy} value={form[mode][key]} placeholder="未设置"
           onChange={e=>change({[mode]:{...form[mode],[key]:e.target.value}})}/>

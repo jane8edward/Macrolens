@@ -15,7 +15,7 @@ const test = base.extend<{guard:void}>({
       return route.continue()
     })
     await page.goto('/')
-    await expect(page.getByText('已记录 0 餐')).toBeVisible()
+    await expect(page.getByText('暂无饮食记录')).toBeVisible()
     await use()
     expect(errors).toEqual([])
   }, {auto:true}],
@@ -29,7 +29,7 @@ async function status(page:Page, ready:boolean) {
   await page.route('**/api/vision/status',r=>r.fulfill({json:{ready}}))
 }
 async function select(page:Page, paid=false) {
-  await click(page,'编辑午餐')
+  await click(page,'新增午餐')
   await click(page,'拍照识别')
   await expect(page.locator('.capture-meal b')).toHaveText('午餐')
   const selecting = page.waitForEvent('filechooser')
@@ -43,12 +43,12 @@ const response = JSON.stringify({foods:[
   {name:'米饭',grams:100,protein:2.6,carbs:25.9,fat:0.3,kcal:117,confidence:'低'},
 ],note:'米饭份量根据碗的大小估算。'})
 
-test('四个餐次从编辑入口拍照，保存时各自归入选中的餐次',async({page})=>{
+test('四个餐次从底部入口拍照，保存时各自归入选中的餐次',async({page})=>{
   await status(page,true)
   await page.route('**/api/vision/recognize',r=>r.fulfill({json:{content:response}}))
   for (const meal of ['早餐','午餐','晚餐','加餐']) {
     const article=page.getByRole('article',{name:meal,exact:true})
-    await article.locator('.meal-row .edit-action').click()
+    await click(page,'新增'+meal)
     const current=page.getByRole('button',{name:meal,exact:true})
     await expect(current).toHaveAttribute('aria-pressed','true')
     await click(page,'拍照识别')
@@ -59,11 +59,17 @@ test('四个餐次从编辑入口拍照，保存时各自归入选中的餐次',
     await expect(current).toHaveAttribute('aria-pressed','true')
     await expect(page.locator('fieldset')).toHaveCount(2)
     await click(page,'保存这一餐')
-    await expect(article.locator('summary')).toContainText('鸡胸肉 150g、米饭 100g')
+    await expect(article.locator('.food-label')).toHaveText(['鸡胸肉 150 克','米饭 100 克'])
   }
   await page.reload()
-  await expect(page.getByText('已记录 4 餐')).toBeVisible()
-  await expect(page.locator('.meal .thumb')).toHaveCount(4)
+  await expect(page.locator('.meal-record')).toHaveCount(4)
+  await expect(page.locator('.meal')).toHaveCount(4)
+  await expect(page.locator('.meal .thumb')).toHaveCount(0)
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight))
+  const dock=page.locator('.meal-dock')
+  await expect(dock).toBeInViewport({ratio:1})
+  expect(await page.locator('summary').last().evaluate(el=>el.getBoundingClientRect().bottom))
+    .toBeLessThan(await dock.evaluate(el=>el.getBoundingClientRect().top))
 })
 
 test('日历补记保留日期、切换后的餐次、选图返回和识别前的手填内容',async({page})=>{
@@ -74,10 +80,9 @@ test('日历补记保留日期、切换后的餐次、选图返回和识别前�
     expect(JSON.stringify(r.request().postDataJSON())).not.toContain('鲜牛奶')
     return r.fulfill({json:{content:response}})
   })
-  await click(page,'日历')
   await click(page,'前一天')
-  const target=await page.getByLabel('选择日期').inputValue()
-  await click(page,'编辑早餐')
+  const target=await page.locator('.date-picker time').getAttribute('datetime')
+  await click(page,'新增早餐')
   await click(page,'加餐')
   const fields=page.locator('fieldset').getByRole('textbox')
   for(const [i,v] of ['鲜牛奶','250','8','12','9'].entries())await fields.nth(i).fill(v)
@@ -94,11 +99,11 @@ test('日历补记保留日期、切换后的餐次、选图返回和识别前�
   await expect(page.locator('fieldset')).toHaveCount(3)
   await expect(page.getByLabel('食物名称').last()).toHaveValue('鲜牛奶')
   await click(page,'保存这一餐')
-  await expect(page.getByLabel('选择日期')).toHaveValue(target)
-  await expect(page.getByRole('article',{name:'加餐'}).locator('summary')).toContainText('米饭 100g、鲜牛奶 250g')
-  await expect(page.locator('.amount strong')).toHaveText('57.1')
-  await click(page,'首页')
-  await expect(page.getByText('已记录 0 餐')).toBeVisible()
+  await expect(page.locator('.date-picker time')).toHaveAttribute('datetime',target!)
+  await expect(page.getByRole('article',{name:'加餐'}).locator('.food-label')).toHaveText(['鸡胸肉 150 克','米饭 100 克','鲜牛奶 250 克'])
+  await expect(page.locator('.macro.protein b')).toHaveText('57.1')
+  await click(page,'后一天')
+  await expect(page.getByText('暂无饮食记录')).toBeVisible()
   expect(calls).toBe(1)
 })
 
@@ -180,17 +185,22 @@ test('选图前后不上传，识别重试，改克数、删除、加菜、保�
   await click(page,'保存这一餐')
   await expect(page.getByText('午餐已保存')).toBeVisible()
   await page.reload()
-  await expect(page.locator('.amount strong')).toHaveText('34')
-  await expect(page.locator('.metrics b')).toHaveText(['25','4.6','277.4'])
-  await expect(page.locator('summary')).toContainText('鸡胸肉 100g、米饭 100g')
+  await expect(page.locator('.macro.protein b')).toHaveText('34')
+  await expect(page.locator('.metrics b')).toHaveText(['25','34','4.6'])
+  await expect(page.locator('.intake')).toHaveText('277.4')
+  await expect(page.locator('.food-label')).toHaveText(['鸡胸肉 100 克','米饭 100 克'])
+  await shot(page,'photo-saved')
+  await click(page,'编辑午餐')
   const photo=page.getByAltText('餐食缩略图')
   await expect(photo).toHaveJSProperty('naturalWidth',512)
-  await shot(page,'photo-saved')
-  await page.locator('summary').click()
+  await click(page,'返回')
+  await page.locator('summary').first().click()
   await expect(page.getByText('营养数据为 AI 估算，仅供参考')).toHaveCount(0)
-  await expect(page.locator('details')).not.toContainText('米饭份量根据碗的大小估算')
+  await expect(page.locator('.meal-list')).not.toContainText('米饭份量根据碗的大小估算')
   await expect(page.locator('details .detail').first()).toBeVisible()
   await click(page,'日历')
+  await page.getByRole('button',{name:/蛋白质 34 克/}).click()
+  await click(page,'编辑午餐')
   await expect(page.getByAltText('餐食缩略图')).toBeVisible()
 })
 test('模型拥挤时显示原因，不误报余额，不自动重试',async ({page})=>{
@@ -222,11 +232,11 @@ test('重复解析失败后保留照片转手动，取消不保存',async ({page
   await click(page,'手动录入')
   await expect(page.getByAltText('本餐照片')).toBeVisible()
   await click(page,'返回')
-  await expect(page.getByText('已记录 0 餐')).toBeVisible()
+  await expect(page.getByText('暂无饮食记录')).toBeVisible()
 })
 test('无密钥时不提交，示例不保存，损坏图片可以重选',async ({page})=>{
   await status(page,false)
-  await click(page,'编辑晚餐')
+  await click(page,'新增晚餐')
   await click(page,'拍照识别')
   await expect(page.getByText('还没填写 API Key')).toBeVisible()
   await shot(page,'capture')
@@ -240,7 +250,7 @@ test('无密钥时不提交，示例不保存，损坏图片可以重选',async 
   await shot(page,'demo')
   await click(page,'结束体验')
   await click(page,'返回')
-  await expect(page.getByText('已记录 0 餐')).toBeVisible()
+  await expect(page.getByText('暂无饮食记录')).toBeVisible()
 })
 test('浏览器设置表单保存、清空和移除，不回显凭据',async ({page})=>{
   await status(page,false)
@@ -250,7 +260,7 @@ test('浏览器设置表单保存、清空和移除，不回显凭据',async ({p
     sent=route.request().postDataJSON().key
     return route.fulfill({json:{ready:!!sent}})
   })
-  await click(page,'编辑早餐')
+  await click(page,'新增早餐')
   await click(page,'拍照识别')
   await click(page,'去设置')
   const field=page.getByLabel('智谱 API Key')
@@ -279,7 +289,7 @@ test('取消识别时不提交也不重试',async ({page})=>{
   await click(page,'返回')
   await expect(page.getByRole('button',{name:'午餐',exact:true})).toHaveAttribute('aria-pressed','true')
   await click(page,'返回')
-  await expect(page.getByText('已记录 0 餐')).toBeVisible()
+  await expect(page.getByText('暂无饮食记录')).toBeVisible()
   expect(calls).toBe(1)
 })
 
@@ -296,8 +306,8 @@ test('首次识别后直接简化名称，保留重量，不再发起请求',asy
   await click(page,'开始识别')
   await page.getByLabel('食物名称').first().fill('鸡胸')
   await click(page,'直接保存')
-  await expect(page.locator('summary')).toContainText('鸡胸 150g、米饭 100g')
-  await expect(page.locator('.amount strong')).toHaveText('49.1')
+  await expect(page.locator('.food-label')).toHaveText(['鸡胸 150 克','米饭 100 克'])
+  await expect(page.locator('.macro.protein b')).toHaveText('49.1')
   expect(calls).toBe(1)
 })
 const tofu = {name:'煎豆腐',grams:100,protein:10,carbs:3,fat:9,kcal:133,confidence:'中'}
@@ -339,10 +349,11 @@ test('纠正炖鸡肉为煎豆腐，沿用原图且不覆盖其他菜，核对�
   await click(page,'保存这一餐')
   await expect(page.getByText('晚餐已保存')).toBeVisible()
   await page.reload()
-  await expect(page.locator('summary')).toHaveCount(1)
-  await expect(page.locator('summary')).toContainText('煎豆腐 100g、米饭 100g')
-  await expect(page.locator('.amount strong')).toHaveText('12.6')
-  await expect(page.locator('.metrics b')).toHaveText(['28.9','9.3','249.7'])
+  await expect(page.locator('.meal-record')).toHaveCount(1)
+  await expect(page.locator('.food-label')).toHaveText(['煎豆腐 100 克','米饭 100 克'])
+  await expect(page.locator('.macro.protein b')).toHaveText('12.6')
+  await expect(page.locator('.metrics b')).toHaveText(['28.9','12.6','9.3'])
+  await expect(page.locator('.intake')).toHaveText('249.7')
   const keys=await page.evaluate(async () => {
     const db=await new Promise<IDBDatabase>(resolve=>{
       const request=indexedDB.open('meal-diary')
@@ -384,8 +395,8 @@ test('免费纠错保留手填重量、手动食品和删除操作，拒绝改�
   await expect(manual.nth(0)).toHaveValue('牛奶')
   await expect(manual.nth(2)).toHaveValue('3')
   await click(page,'保存这一餐')
-  await expect(page.locator('.amount strong')).toHaveText('15')
-  await expect(page.locator('summary')).toContainText('煎豆腐 120g、牛奶 100g')
+  await expect(page.locator('.macro.protein b')).toHaveText('15')
+  await expect(page.locator('.food-label')).toHaveText(['煎豆腐 120 克','牛奶 100 克'])
 })
 
 test('停止估算后仍能撤销改名或手动填营养，不会填回旧食物的值',async ({page})=>{
@@ -422,7 +433,7 @@ test('停止估算后仍能撤销改名或手动填营养，不会填回旧食�
 
 test('无需密钥的模拟纠错全程不提交照片或保存记录',async ({page})=>{
   await status(page,false)
-  await click(page,'编辑加餐')
+  await click(page,'新增加餐')
   await click(page,'拍照识别')
   await click(page,'用示例体验')
   const first=page.locator('fieldset').first()
@@ -432,7 +443,7 @@ test('无需密钥的模拟纠错全程不提交照片或保存记录',async ({p
   await expect(page.getByText(/模拟结果已更新/)).toBeVisible()
   await click(page,'结束体验')
   await click(page,'返回')
-  await expect(page.getByText('已记录 0 餐')).toBeVisible()
+  await expect(page.getByText('暂无饮食记录')).toBeVisible()
 })
 
 test('手动录入按食物名称估计含量，支持留空估重、指定克数、停止与保存',async ({page})=>{
@@ -449,7 +460,7 @@ test('手动录入按食物名称估计含量，支持留空估重、指定克�
       {name:'牛肉干',grams:50,protein:22.5,carbs:7.5,fat:2,kcal:138,confidence:'中'},
     ],note:'未指明份量，按 50 克估算'})}})
   })
-  await click(page,'编辑加餐')
+  await click(page,'新增加餐')
   const first = page.locator('fieldset').first()
   await first.getByRole('button',{name:'估计含量',exact:true}).click()
   await expect(page.getByRole('alert')).toContainText('请先填写食物名称')
@@ -479,8 +490,8 @@ test('手动录入按食物名称估计含量，支持留空估重、指定克�
   await click(page,'保存这一餐')
   await expect(page.getByText('加餐已保存')).toBeVisible()
   await page.reload()
-  await expect(page.locator('.amount strong')).toHaveText('28.5')
-  await expect(page.getByRole('article',{name:'加餐'}).locator('summary')).toContainText('半截玉米 150g、牛肉干 50g')
+  await expect(page.locator('.macro.protein b')).toHaveText('28.5')
+  await expect(page.getByRole('article',{name:'加餐'}).locator('.food-label')).toHaveText(['半截玉米 150 克','牛肉干 50 克'])
 })
 
 test('估计含量支持中途停止并保留已填输入',async ({page})=>{
@@ -492,7 +503,7 @@ test('估计含量支持中途停止并保留已填输入',async ({page})=>{
     await wait
     return route.fulfill({json:{content:response}}).catch(()=>{})
   })
-  await click(page,'编辑加餐')
+  await click(page,'新增加餐')
   const first=page.locator('fieldset').first()
   await first.getByLabel('食物名称').fill('半截玉米')
   await first.getByRole('button',{name:'估计含量',exact:true}).click()

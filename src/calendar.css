@@ -1,58 +1,40 @@
-.back-month, .month-head, .month-key, .month-key span,
-.move-btn, .sheet-title, .sheet-preview, .delete-options { display:flex; align-items:center }
-.back-month { gap:4px; font-size:18px; font-weight:650; min-height:42px; margin-left:-5px }
-.month { border:1px solid var(--line); border-radius:22px; background:white; padding:10px 12px 0; margin-bottom:12px }
-.month-head { gap:6px; margin:0 1px 8px 5px }
-.month-head h2 { margin-right:auto; letter-spacing:.2px }
-.month-head button, .sheet-title button { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:var(--canvas) }
+.calendar-sheet {
+  inset:auto 0 0; margin:0 auto; height:auto; max-height:92dvh;
+  background:white; border-radius:24px 24px 0 0; overscroll-behavior:contain;
+}
+.calendar-sheet::backdrop { background:rgb(0 0 0 / 54%) }
+@media (prefers-reduced-motion:no-preference) {
+  .calendar-sheet[open] { animation:rise .22s ease-out }
+  @keyframes rise { from { transform:translateY(100%) } }
+}
+.month { padding:16px 16px calc(18px + var(--safe)) }
+.month-head, .month-footer, .month-key, .month-key span,
+.sheet-title, .sheet-preview, .delete-options { display:flex; align-items:center }
+.month-head { position:relative; gap:12px; justify-content:center; margin-bottom:14px }
+.month-head h2 { min-width:116px; justify-content:center; font-size:18px }
+.month-head button, .sheet-title button { display:grid; place-items:center; width:40px; height:40px; border-radius:50% }
+.month-head .dismiss { position:absolute; right:0; color:#767975 }
 .week, .month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px }
-.week { margin-bottom:7px; font-size:12px; text-align:center; color:var(--muted) }
+.week { margin-bottom:9px; font-size:13px; text-align:center; color:var(--muted) }
 .month-grid button {
   display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:12px;
-  min-height:44px; line-height:1.25; font-size:15px; color:#293d35;
+  min-height:47px; line-height:1.25; font-size:16px;
 }
 .month-grid b { font-weight:550 }
-.month-grid small { font-size:11px; line-height:15px; font-weight:600; color:#176e93; max-width:100%; overflow-wrap:anywhere }
+.month-grid small { font-size:11px; line-height:15px; font-weight:500; color:#61655c; max-width:100%; overflow-wrap:anywhere }
 .month-grid small.dense { font-size:9px }
-.month-grid .recorded { background:#e8f5fc; color:#154861 }
+.month-grid .recorded { background:#f1f2ef }
 .month-grid [aria-current] b { text-decoration:underline; text-underline-offset:2px }
-.month-grid .hit { background:#c4efd6; color:#07583b }
-.month-grid .hit small { color:#08724c }
-.month-grid [aria-pressed=true] { box-shadow:inset 0 0 0 2px #305771 }
-.month-key { flex-wrap:wrap; gap:4px }
-.month-key .hit-key::before { content:""; width:10px; height:10px; border-radius:3px; background:#6ed49f; margin-right:5px }
-.month-key { justify-content:space-between; border-top:1px solid var(--line); margin:10px 3px 0; padding:11px 0; font-size:12px; color:#5b7165 }
-.month-key span:first-child::before { content:""; width:10px; height:10px; background:#b4def4; border-radius:3px; margin-right:6px }
-.calendar.expanded .summary { padding:12px 3px; display:grid; grid-template-columns:1fr 3fr; align-items:center; border-radius:18px }
-.calendar.expanded .hero { height:auto; justify-content:center; display:block }
-.expanded .hero::before, .expanded .hero::after { display:none }
-.expanded .protein { padding:0; font-size:13px; text-align:center; line-height:1.25 }
-.expanded .protein > div:first-child { justify-content:center; gap:4px }
-.expanded .protein svg { width:16px; height:16px }
-.expanded .protein .amount { margin-top:5px; width:auto; font-size:12px; line-height:1.25; white-space:normal; overflow-wrap:anywhere }
-.expanded .protein .amount strong { font-size:18px; letter-spacing:-.45px }
-.expanded .protein .amount:not([data-length="1"],[data-length="2"],[data-length="3"],[data-length="4"],[data-length="5"]) strong { font-size:14px }
-.expanded .metrics { padding:0; background:none; grid-template-columns:1fr 1fr 1.15fr }
-.expanded .metrics > div { font-size:11px; overflow-wrap:anywhere }
-.expanded .metrics b { font-size:18px; letter-spacing:-.45px }
-.expanded .metrics .long-number b { font-size:14px }
-.expanded .metrics > div, .expanded .metrics > div + div { border-left:1px solid #bbdfcb }
-
-.compact:not(.calendar) .hero { height:124px }
-.compact:not(.calendar) .hero img { max-width:128px }
-.compact:not(.calendar) .metrics { padding-block:11px }
-.compact:not(.calendar) .meal + .meal { margin-top:8px }
-.meal-record { position:relative }
-.meal-record summary, .meal:has(.thumb) .meal-record summary { display:block; padding:5px 0 }
-.record-label { display:flex; align-items:center; min-height:36px; gap:6px; padding-right:78px }
-.meal-record summary span { flex:1; min-width:0 }
-.meal-record .thumb { flex-shrink:0 }
-.record-macros { display:none }
-.calendar:not(.expanded) .record-macros { display:block; color:#60776b; font-size:12px; margin:4px 0 3px }
-.move-btn {
-  position:absolute; right:12px; top:6px; height:35px; gap:4px; padding:0 8px; font-size:13px;
-  color:var(--green); background:#eaf7f0; font-weight:550; border-radius:11px;
-}
+.month-grid .hit { background:#e1f3c3; color:#365317 }
+.month-grid .hit small { color:#41611e }
+.month-grid [aria-pressed=true] { box-shadow:inset 0 0 0 1.6px #292c25 }
+.month-grid [aria-pressed=true]:not(.recorded) { background:#292c25; color:white }
+.month-footer { gap:8px; justify-content:space-between; border-top:1px solid var(--line); margin-top:16px; padding:15px 4px 0 }
+.month-key { gap:6px 14px; flex-wrap:wrap; font-size:12px; color:#666962 }
+.month-key small { flex-basis:100%; font-size:12px }
+.month-key span::before { content:""; width:9px; height:9px; background:#d7d9d3; border-radius:50%; margin-right:5px }
+.month-key .hit-key::before { background:#a7d45e }
+.today { flex:none; font-size:14px; padding:7px 15px; border:1px solid #dddfda; border-radius:22px }
 .editor-top input[type=date] { width:146px; color:var(--green); background:white; font-size:14px; border-radius:12px; padding:9px; min-width:0 }
 dialog.meal-sheet {
   inset:auto 0 0; height:fit-content; max-height:90dvh; margin:0 auto; border-radius:26px 26px 0 0; background:white;
@@ -68,7 +50,7 @@ dialog.meal-sheet::backdrop { background:#112e2566 }
 .sheet-hint { font-size:14px; color:#52695d; margin:18px 0 12px }
 .move-options { display:grid; grid-template-columns:repeat(4,1fr); gap:8px }
 .move-options button {
-  display:grid; justify-items:center; gap:6px; padding:12px 0 9px; border-radius:16px;
+  padding:14px 0; border-radius:16px;
   border:1px solid #e2ebe6; font-size:14px; font-weight:600;
 }
 .move-options [aria-pressed=true] { background:#eff3f0; opacity:.55 }
@@ -81,8 +63,5 @@ dialog.meal-sheet::backdrop { background:#112e2566 }
 @media(max-width:360px) {
   .month { padding-inline:8px }
   .month-grid, .week { gap:2px }
-  .expanded .metrics b, .expanded .protein .amount strong { font-size:16px }
-  .record-label { font-size:13px; padding-right:72px }
-  .move-btn { right:9px; padding:0 7px; font-size:12px }
   .meal-sheet > div { padding-inline:14px }
 }

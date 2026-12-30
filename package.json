@@ -1,6 +1,6 @@
 {
   "name": "meal-diary",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -8,7 +8,7 @@
     "android:sync": "npm run build && cap sync android",
     "android:debug": "npm run android:sync && cd android && gradlew.bat assembleDebug",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run src",
+    "test": "vitest run --dir src",
     "test:e2e": "playwright test"
   },
   "dependencies": {

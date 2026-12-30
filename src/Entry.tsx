@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Camera, ChevronLeft, PenLine, Plus, Trash2, RefreshCw, LoaderCircle, Sparkles, Utensils } from 'lucide-react'
+import { Camera, ChevronLeft, Plus, Trash2, RefreshCw, LoaderCircle } from 'lucide-react'
 import { Capture } from './Capture'
-import { ActionSheet } from './MealActions'
+import { ActionSheet, type Choice } from './MealActions'
 import { db, StaleMeal } from './db'
 import { validDay } from './calendarDates'
 import { useModel } from './ModelPicker'
@@ -28,24 +28,24 @@ type FormProps = Props & {
   resumed:boolean
 }
 
-function RecordedMeals({meal,items,edit,remove,disabled}:{
-  meal:MealType;items:Meal[];edit:(record:Meal)=>void;remove:(record:Meal)=>void;disabled?:boolean
+function RecordedMeals({meal,items,edit,choose,disabled}:{
+  meal:MealType;items:Meal[];edit:(record:Meal)=>void;choose:(choice:Choice)=>void;disabled?:boolean
 }) {
   return <section className="recorded-meals" aria-label={meal+'已有记录'}>
     <h2>{meal}已有 {items.length} 条记录</h2>
     <div className="saved-items">
       {items.map(item=><div key={item.id} className="saved-item">
         <button className="edit-record" type="button" disabled={disabled} onClick={()=>edit(item)}>
-        {item.thumbnail ? <img className="thumb" src={item.thumbnail} alt=""/> :
-          <span className="saved-icon"><Utensils size={18}/></span>}
-        <span className="saved-foods">
-          <b>{item.foods.map(food=>food.name).join('、')}</b>
-          <small>蛋白质 {fmt(item.totals.protein)} g · {fmt(item.totals.kcal)} kcal</small>
-        </span>
-          <span className="edit-action"><PenLine size={15}/>编辑</span>
+          {item.thumbnail && <img className="thumb" src={item.thumbnail} alt="餐食缩略图"/>}
+          <span className="saved-foods">
+            <b>{item.foods.map(food=>food.name).join('、')}</b>
+            <small><span>蛋白质 {fmt(item.totals.protein)} g</span><span>{fmt(item.totals.kcal)} 千卡</span></small>
+          </span>
+          <span className="edit-action">编辑</span>
         </button>
-        <button type="button" className="delete-record" aria-label="删除记录" disabled={disabled} onClick={()=>remove(item)}>
-          <Trash2 size={15}/>删除
+        <button type="button" className="move-btn" disabled={disabled} onClick={()=>choose({entry:item,action:'move'})}>换餐次</button>
+        <button type="button" className="delete-record" aria-label="删除记录" disabled={disabled} onClick={()=>choose({entry:item,action:'delete'})}>
+          <Trash2 size={17}/>
         </button>
       </div>)}
     </div>
@@ -105,7 +105,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [discard, setDiscard] = useState(false)
-  const [deleting,setDeleting] = useState<Meal>()
+  const [choice,setChoice] = useState<Choice>()
   const task = useRef<AbortController | null>(null)
   const [progress,setProgress] = useState('')
   const [estimating,setEstimating] = useState<number | null>(null)
@@ -306,7 +306,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
         </div>
         {resumed && <p role="status" className="draft-note">修改已保存，可以继续填写新记录。</p>}
         {available.length > 0 && <>
-          <RecordedMeals meal={meal} items={available} disabled={working} edit={record=>edit(record,{type:meal,rows,thumbnail})} remove={setDeleting}/>
+          <RecordedMeals meal={meal} items={available} disabled={working} edit={record=>edit(record,{type:meal,rows,thumbnail})} choose={setChoice}/>
           <h2>新增记录</h2>
         </>}
         {rows.map((row, index) => {
@@ -374,7 +374,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
               <button type="button" className="estimate-stop" onClick={stop}>停止</button>
             </div> : <button type="button" className="estimate-btn" disabled={working || busy || discard}
               onClick={() => void estimateRow(index)}>
-              <Sparkles size={16}/>估计含量
+              估计含量
             </button>}
             </>}
           </fieldset>
@@ -428,7 +428,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
       </div>
     </div>}
   </dialog>
-  {deleting && <ActionSheet entry={deleting} action="delete" cancel={()=>setDeleting(undefined)}
-    done={(text,removed)=>{setDeleting(undefined);notify(text,removed)}}/>}
+  {choice && <ActionSheet {...choice} cancel={()=>setChoice(undefined)}
+    done={(text,removed)=>{setChoice(undefined);notify(text,removed)}}/>}
   </>
 }

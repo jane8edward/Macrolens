@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { ScanLine } from 'lucide-react'
 import { friendly, hasKey, native, setKey } from './aiProvider'
 import { flagship } from './visionConfig'
 import { ModelPicker, useModel } from './ModelPicker'
@@ -27,7 +26,7 @@ export function VisionSettings({modelChoice}:{modelChoice?:ReturnType<typeof use
     finally { setBusy(false) }
   }
   return <section className="panel key-panel">
-    <h2><ScanLine/>拍照识别<span>{busy ? '处理中' : ready ? '已配置' : '未配置'}</span></h2>
+    <h2>拍照识别<span>{busy ? '处理中' : ready ? '已配置' : '未配置'}</span></h2>
     <p>智谱视觉模型 · 切换后自动保存</p>
     <ModelPicker {...choice}/>
     {choice.model === flagship && <p className="price-note">每百万 Token 输入 8 元，输出 28 元。按实际用量计费，以智谱账单为准。</p>}
