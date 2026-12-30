@@ -1,0 +1,58 @@
+.daily-summary .hero, .compact .daily-summary .hero { height:157px }
+.daily-summary .hero img, .compact .daily-summary .hero img { max-width:110px; width:36%; top:63%; right:2% }
+.daily-summary .protein { width:62%; padding-left:6px }
+.daily-summary .amount { width:100%; font-size:16px; margin:4px 0 8px }
+.daily-summary .amount strong { font-size:min(25cqw,48px); letter-spacing:-1.7px }
+.daily-summary .amount[data-length="5"] strong { font-size:23cqw }
+.daily-summary .amount:not([data-length="1"],[data-length="2"],[data-length="3"],[data-length="4"],[data-length="5"]) strong { font-size:18cqw }
+.mode-tag, .goal-shortcut {
+  display:flex; align-items:center; gap:3px; font-weight:600; font-size:12px;
+  background:#ffffffab; color:#176348; border-radius:20px; padding:6px 10px;
+}
+.mode-tag { position:absolute; z-index:2; top:12px; right:14px }
+.goal-shortcut { background:transparent; padding:4px 0; font-size:13px }
+.meter { height:6px; border-radius:99px; overflow:hidden; background:#ffffffba; width:92% }
+.meter span { display:block; border-radius:inherit; height:100%; background:var(--green) }
+.meter-kcal span { background:#ed8146 }
+.meter-carbs span { background:#dfa32b }
+.meter-fat span { background:#4e9adb }
+.metrics .meter { background:#e3eee9; height:5px; width:76%; margin:8px auto 6px }
+.goal-line { font-size:12px; margin-top:7px; font-weight:500; color:#2d614d }
+.metrics small { display:block; font-size:11.5px; color:#586e63 }
+.metrics small.no-target { margin-top:18px }
+.daily-summary .metrics b { font-size:18px }
+.daily-summary .metrics .long-number b { font-size:14px }
+.daily-summary .metrics > div { overflow-wrap:anywhere }
+.goal-panel .switches { margin-top:14px }
+.goal-panel .switches button { font-size:16px; min-height:42px }
+.goal-panel p, .backup-panel p { font-size:13px; margin-top:10px }
+.goal-panel .primary { margin-top:14px; min-height:46px; font-size:16px; border-radius:14px }
+.goal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; align-items:end }
+.goal-fields label, .cut-hint { font-size:13px; color:#4e645a }
+.goal-fields input {
+  display:block; margin-top:5px; width:100%; padding:10px; height:44px; font-size:16px;
+  background:#f7faf8; border:1px solid #dce6df; border-radius:12px; color:#152e24;
+}
+.goal-fields input::placeholder { color:#81938a; font-size:14px }
+.recommend { display:flex; align-items:center; justify-content:center; gap:6px; font-size:14px; font-weight:600;
+  height:44px; color:var(--green); background:#e5f6ed; border-radius:12px }
+.cut-hint { min-height:44px; line-height:1.55; color:var(--green) }
+.backup-panel .action-row { margin-top:14px }
+.backup-panel .action-row button { min-height:45px; border-radius:13px; font-size:15px }
+.panel [role=alert] { color:#ab3b24 }
+.goal-panel [role=status], .backup-panel [role=status] { color:var(--green) }
+.import-preview h2 { font-size:20px }
+.import-preview .import-info { margin:14px 0 18px; padding:14px; background:#eaf7f0; color:#195b45; border-radius:15px }
+.import-info p { margin-top:4px }
+.import-preview label { display:flex; align-items:center; gap:8px; font-weight:600; font-size:15px }
+.import-preview input { accent-color:var(--green); width:18px; height:18px }
+.import-preview .action-row { margin-top:20px }
+@media(max-width:360px) {
+  .daily-summary .hero img, .compact .daily-summary .hero img { width:35% }
+  .daily-summary .protein { width:65%; padding-left:2px }
+  .goal-line { font-size:11px }
+  .daily-summary .metrics > div { font-size:11px }
+  .daily-summary .metrics b { font-size:16px }
+  .goal-fields { gap:10px }
+  .backup-panel .action-row button { font-size:14px; gap:5px }
+}

@@ -1,0 +1,61 @@
+name: Android Debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'README.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-debug-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install dependencies
+        run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always --no-audit
+      - name: Unit tests
+        run: npm test
+      - name: Mobile browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Build Android app
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          npm run android:sync
+          cd android
+          bash ./gradlew --no-daemon :app:assembleDebug
+      - name: Verify APK and signature
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          unzip -p "$apk" assets/capacitor.config.json | grep -q 'cn.jishiji.diary'
+          if unzip -Z1 "$apk" | grep -E '(^|/)\.env|\.(keystore|jks)$'; then exit 1; fi
+          cp "$apk" Macrolens-debug.apk
+          sha256sum Macrolens-debug.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Macrolens-debug
+          path: Macrolens-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

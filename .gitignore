@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.local
+*.log
+playwright-report/
+test-results/
+.vite/
+.DS_Store
+*.tsbuildinfo
+.android-build/
+release/
+*.jks
+*.keystore
+*.apk
+local.properties
