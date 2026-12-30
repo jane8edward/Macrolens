@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {blank, parseFood} from './nutrition'
-import {parseResult, recognize} from './aiProvider'
-import {vision, visionOptions, visionReply} from './visionConfig'
+import {parseResult, recognize, estimateByName} from './aiProvider'
+import {textEstimateBody, vision, visionOptions, visionReply} from './visionConfig'
 import {handleVision} from '../server/vision'
 import {mkdtemp, readFile, writeFile, unlink, rmdir} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -151,6 +151,72 @@ describe('开发代理', () => {
       expect(await readFile(file,'utf8')).toBe('KEEP_ME=1\n')
     } finally {
       await unlink(file)
+      await rmdir(root)
+    }
+  })
+  it('按食物名称估算使用 glm-4-air-250414 纯文本模型，支持留空默认 50 克与指定克数', async () => {
+    const emptyBody = textEstimateBody({name:'鸡胸肉'})
+    expect(emptyBody.model).toBe('glm-4-air-250414')
+    expect(emptyBody).not.toHaveProperty('thinking')
+    expect(typeof emptyBody.messages[0].content).toBe('string')
+    expect(emptyBody.messages[0].content).toContain('50 克')
+    const weighedBody = textEstimateBody({name:'半截玉米', grams:120})
+    expect(weighedBody.model).toBe('glm-4-air-250414')
+    expect(weighedBody.messages[0].content).toContain('120 克')
+
+    const fetcher = vi.fn(async (_url:string, opts:RequestInit) => {
+      const payload = JSON.parse(String(opts.body))
+      expect(payload).toEqual({name:'半截玉米', grams:150})
+      return Response.json({content:JSON.stringify({foods:[
+        {name:'玉米', grams:100, protein:4, carbs:22.8, fat:1.2, kcal:118, confidence:'中'},
+      ], note:'按熟玉米估算'})})
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const res = await estimateByName(' 半截玉米 ', 150, signal, vi.fn())
+    expect(res.model).toBe('glm-4-air-250414')
+    expect(res.food.name).toBe('半截玉米')
+    expect(res.food.source).toBe('manual')
+    expect(res.food.grams).toBe(150)
+    expect(res.food.protein).toBeCloseTo(6)
+    expect(res.food.carbs).toBeCloseTo(34.2)
+    expect(res.food.fat).toBeCloseTo(1.8)
+    expect(res.food.kcal).toBeCloseTo(177)
+    expect(res.note).toBe('按熟玉米估算')
+
+    await expect(estimateByName('  ', undefined, signal, vi.fn())).rejects.toThrow('食物名称')
+    await expect(estimateByName('玉米', 0, signal, vi.fn())).rejects.toThrow('克数')
+
+    const retry = vi.fn()
+    const retried = vi.fn()
+      .mockResolvedValueOnce(Response.json({content:'{"foods":[],"note":""}'}))
+      .mockResolvedValueOnce(Response.json({content:JSON.stringify({foods:[
+        {name:'鸡胸肉', grams:50, protein:15.5, carbs:0, fat:1.8, kcal:78.2, confidence:'中'},
+      ], note:'默认按 50 克估算'})}))
+    vi.stubGlobal('fetch', retried)
+    const fallback = await estimateByName('鸡胸肉', undefined, signal, retry)
+    expect(retry).toHaveBeenCalledOnce()
+    expect(fallback.food.grams).toBe(50)
+    expect(fallback.food.protein).toBeCloseTo(15.5)
+
+    const root = await mkdtemp(join(tmpdir(),'diary-est-'))
+    const file = join(root,'.env.local')
+    const key = crypto.randomUUID()
+    const upstream = vi.fn(async (_url:string, opts:RequestInit) => {
+      const body = JSON.parse(String(opts.body))
+      expect(body.model).toBe('glm-4-air-250414')
+      expect(typeof body.messages[0].content).toBe('string')
+      return Response.json({choices:[{message:{content:raw}}]})
+    })
+    vi.stubGlobal('fetch', upstream)
+    try {
+      expect(await handleVision(root,'/estimate',{name:'半截玉米'},signal)).toEqual({error:'missing'})
+      await handleVision(root,'/key',{key},signal)
+      expect(await handleVision(root,'/estimate',{name:''},signal)).toEqual({error:'invalid'})
+      expect(await handleVision(root,'/estimate',{name:'玉米',grams:-1},signal)).toEqual({error:'invalid'})
+      expect(await handleVision(root,'/estimate',{name:'半截玉米',model:'glm-5.4',paid:true},signal)).toEqual({content:raw})
+      expect(upstream).toHaveBeenCalledOnce()
+    } finally {
+      await unlink(file).catch(()=>{})
       await rmdir(root)
     }
   })

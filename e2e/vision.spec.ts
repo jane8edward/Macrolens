@@ -8,7 +8,7 @@ const test = base.extend<{guard:void}>({
     page.on('response',r=>{if(r.status()>=400) errors.push(r.url())})
     await page.route('**/*', async route => {
       const url = new URL(route.request().url())
-      if (url.origin !== 'http://127.0.0.1:5173' || /vision\/(key|recognize)/.test(url.pathname)) {
+      if (url.origin !== 'http://127.0.0.1:5173' || /vision\/(key|recognize|estimate)/.test(url.pathname)) {
         errors.push('Unexpected request: '+url.pathname)
         return route.abort()
       }
@@ -112,13 +112,15 @@ test('新模型只在明确点击后提交，补充食材并核算费用',async 
     ],note:'模拟结果，按说明估算。'}),usage:{input:2000,output:1000,cached:0}}})
   })
   await select(page,true)
-  await expect(page.getByRole('button',{name:'GLM-5.4 付费'})).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('button',{name:'GLM-5.4',exact:true})).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.capture .price-note')).toHaveCount(0)
   await page.getByLabel('食材或做法（选填）').fill('煎豆腐，少油')
   await page.locator('#capture-title').click()
-  await expect(page.getByRole('button',{name:'付费识别'})).toBeInViewport({ratio:1})
+  await expect(page.getByRole('button',{name:'开始识别',exact:true})).toBeInViewport({ratio:1})
+  await expect(page.getByRole('button',{name:'付费识别'})).toHaveCount(0)
   await shot(page,'paid-preview')
   expect(sent).toHaveLength(0)
-  await click(page,'付费识别')
+  await click(page,'开始识别')
   await expect(page.getByText(/估算 ¥0.0440/)).toBeVisible()
   expect(sent).toHaveLength(1)
   expect(sent[0]).toMatchObject({model:'glm-5.4',paid:true,hint:'煎豆腐，少油'})
@@ -291,7 +293,7 @@ test('首次识别后直接简化名称，保留重量，不再发起请求',asy
     return r.fulfill({json:{content:response}})
   })
   await select(page,true)
-  await click(page,'付费识别')
+  await click(page,'开始识别')
   await page.getByLabel('食物名称').first().fill('鸡胸')
   await click(page,'直接保存')
   await expect(page.locator('summary')).toContainText('鸡胸 150g、米饭 100g')
@@ -309,7 +311,7 @@ test('纠正炖鸡肉为煎豆腐，沿用原图且不覆盖其他菜，核对�
     return route.fulfill({json:{content:sent.length===1 ? wrongMeal : correctedMeal,usage:{input:2000,output:1000,cached:0}}})
   })
   await select(page,true)
-  await click(page,'付费识别')
+  await click(page,'开始识别')
   await click(page,'晚餐')
   const first=page.locator('fieldset').first()
   const name=first.getByLabel('食物名称')
@@ -322,7 +324,7 @@ test('纠正炖鸡肉为煎豆腐，沿用原图且不覆盖其他菜，核对�
   await expect(page.getByText('名称已修改')).toBeVisible()
   expect(sent).toHaveLength(1)
   await shot(page,'correction')
-  await click(page,'付费重新估算')
+  await click(page,'重新估算')
   await expect(page.getByText(/已按新菜名重新估算/)).toBeVisible()
   expect(sent).toHaveLength(2)
   expect(sent[1].image===sent[0].image).toBe(true)
@@ -431,4 +433,73 @@ test('无需密钥的模拟纠错全程不提交照片或保存记录',async ({p
   await click(page,'结束体验')
   await click(page,'返回')
   await expect(page.getByText('已记录 0 餐')).toBeVisible()
+})
+
+test('手动录入按食物名称估计含量，支持留空估重、指定克数、停止与保存',async ({page})=>{
+  const sent:Record<string,unknown>[]=[]
+  await page.route('**/api/vision/estimate',route=>{
+    const body = route.request().postDataJSON()
+    sent.push(body)
+    if (body.name === '半截玉米') {
+      return route.fulfill({json:{content:JSON.stringify({foods:[
+        {name:'半截玉米',grams:100,protein:4,carbs:22.8,fat:1.2,kcal:118,confidence:'中'},
+      ],note:'按半截甜玉米估算'})}})
+    }
+    return route.fulfill({json:{content:JSON.stringify({foods:[
+      {name:'牛肉干',grams:50,protein:22.5,carbs:7.5,fat:2,kcal:138,confidence:'中'},
+    ],note:'未指明份量，按 50 克估算'})}})
+  })
+  await click(page,'编辑加餐')
+  const first = page.locator('fieldset').first()
+  await first.getByRole('button',{name:'估计含量',exact:true}).click()
+  await expect(page.getByRole('alert')).toContainText('请先填写食物名称')
+  expect(sent).toHaveLength(0)
+
+  await first.getByLabel('食物名称').fill('半截玉米')
+  await first.getByRole('button',{name:'估计含量',exact:true}).click()
+  await expect(first.getByLabel('重量 (g)')).toHaveValue('100')
+  await expect(first.getByLabel('蛋白质 (g)')).toHaveValue('4')
+  await expect(first.getByLabel('碳水 (g)')).toHaveValue('22.8')
+  await expect(first.getByLabel('脂肪 (g)')).toHaveValue('1.2')
+  await expect(first.locator('.estimate-note')).toContainText('AI 估算，仅供参考')
+  expect(sent).toEqual([{name:'半截玉米'}])
+  await shot(page,'text-estimate')
+
+  await first.getByLabel('重量 (g)').fill('150')
+  await expect(first.getByLabel('蛋白质 (g)')).toHaveValue('6')
+
+  await click(page,'再加一种食物')
+  const second = page.locator('fieldset').nth(1)
+  await second.getByLabel('食物名称').fill('牛肉干')
+  await second.getByLabel('重量 (g)').fill('50')
+  await second.getByRole('button',{name:'估计含量',exact:true}).click()
+  await expect(second.getByLabel('蛋白质 (g)')).toHaveValue('22.5')
+  expect(sent[1]).toEqual({name:'牛肉干',grams:50})
+
+  await click(page,'保存这一餐')
+  await expect(page.getByText('加餐已保存')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.amount strong')).toHaveText('28.5')
+  await expect(page.getByRole('article',{name:'加餐'}).locator('summary')).toContainText('半截玉米 150g、牛肉干 50g')
+})
+
+test('估计含量支持中途停止并保留已填输入',async ({page})=>{
+  let calls=0
+  let release!:()=>void
+  const wait=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/api/vision/estimate',async route=>{
+    calls++
+    await wait
+    return route.fulfill({json:{content:response}}).catch(()=>{})
+  })
+  await click(page,'编辑加餐')
+  const first=page.locator('fieldset').first()
+  await first.getByLabel('食物名称').fill('半截玉米')
+  await first.getByRole('button',{name:'估计含量',exact:true}).click()
+  await expect.poll(()=>calls).toBe(1)
+  await first.getByRole('button',{name:'停止',exact:true}).click()
+  release()
+  await expect(page.getByRole('alert')).toContainText('已停止估算')
+  await expect(first.getByLabel('食物名称')).toHaveValue('半截玉米')
+  await expect(first.getByRole('button',{name:'估计含量',exact:true})).toBeEnabled()
 })

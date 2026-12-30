@@ -112,13 +112,12 @@ export function Capture({meal, day, close, manual, review}:Props) {
           <label>食材或做法（选填）
             <input value={hint} maxLength={100} placeholder="如：煎豆腐，少油" onChange={e => setHint(e.target.value)}/>
           </label>
-          {paid && <p className="price-note">按用量计费。返回格式异常时自动重试一次，可能计费两次。取消或超时也可能产生费用。</p>}
         </div>}
         <div className="picker-buttons">
           {native && <button className="primary" onClick={() => void load(undefined,true)}><Camera size={20}/>拍照</button>}
           <button className={photo || native ? 'secondary' : 'primary'}
             onClick={() => native ? void load() : picker.current?.click()}> <ImagePlus size={20}/>{photo ? '重新选图' : '从相册选图'}</button>
-          {photo && ready === true && <button className="primary" onClick={identify}><ScanLine size={20}/>{paid ? '付费识别' : '开始识别'}</button>}
+          {photo && ready === true && <button className="primary" onClick={identify}><ScanLine size={20}/>开始识别</button>}
         </div>
         {ready === false && <div className="setup">
           <div><strong>还没填写 API Key</strong><p>填好密钥后即可识别照片</p></div>

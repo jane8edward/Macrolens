@@ -2,7 +2,7 @@ import type { Plugin } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
-import { keyValid, visionReply, vision, visionBody, supportedModel, flagship, freeModel, validCorrections } from '../src/visionConfig'
+import { keyValid, visionReply, vision, visionBody, textEstimateBody, supportedModel, flagship, freeModel, validCorrections, validTextFood } from '../src/visionConfig'
 
 async function readLocal(file: string) {
   try {
@@ -15,7 +15,7 @@ async function readLocal(file: string) {
 
 // Only local same-origin requests can update the development credential.
 // The browser may select an approved model but cannot supply the endpoint or headers.
-type VisionInput = {key?:unknown; image?:unknown; model?:unknown; paid?:unknown; hint?:unknown; corrections?:unknown}
+type VisionInput = {key?:unknown; image?:unknown; model?:unknown; paid?:unknown; hint?:unknown; corrections?:unknown; name?:unknown; grams?:unknown}
 export async function handleVision(root: string, path: string, data: VisionInput, signal: AbortSignal, config = vision) {
   const file = join(root, '.env.local')
   const env = await readLocal(file)
@@ -27,6 +27,17 @@ export async function handleVision(root: string, path: string, data: VisionInput
     const contents = other.join('\n').trimEnd()
     await writeFile(file, [contents, data.key ? 'ZHIPU_API_KEY=' + data.key : ''].filter(Boolean).join('\n') + '\n', {mode:0o600})
     return {ready:!!data.key}
+  }
+  if (path === '/estimate') {
+    if (!keyValid(key)) return {error:'missing'}
+    const food = {name:data.name, grams:data.grams}
+    if (!validTextFood(food)) return {error:'invalid'}
+    const response = await fetch(config.endpoint, {
+      method:'POST', redirect:'error', signal,
+      headers: {Authorization: 'Bearer ' + key, 'Content-Type':'application/json'},
+      body: JSON.stringify(textEstimateBody(food)),
+    })
+    return visionReply(response.status, await response.json().catch(() => null))
   }
   if (path !== '/recognize') return {error:'invalid'}
   if (!keyValid(key)) return {error:'missing'}

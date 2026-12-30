@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
-import { keyValid, visionReply, vision, visionBody, flagship, freeModel, estimatedCost, type Model, type Usage, type CorrectionItem } from './visionConfig'
+import { keyValid, textEstimateModel, visionReply, vision, visionBody, textEstimateBody, flagship, freeModel, estimatedCost, type Model, type Usage, type CorrectionItem } from './visionConfig'
 import { quantify, type Food } from './nutrition'
 
 const grams = z.number().min(0).max(10000)
@@ -114,14 +114,14 @@ async function request(image:string, signal:AbortSignal, options:Options) {
   return {content:content || '',usage:response.usage}
 }
 
-async function timedRequest(image:string, cancel:AbortSignal, options:Options) {
+async function timed<T>(cancel:AbortSignal, run:(signal:AbortSignal)=>Promise<T>) {
   const abort = new AbortController()
   const stop = () => abort.abort()
   cancel.addEventListener('abort', stop)
   const timer = setTimeout(stop, vision.timeout)
   try {
     return await Promise.race([
-      request(image,abort.signal,options),
+      run(abort.signal),
       new Promise<never>((_,reject) => abort.signal.addEventListener('abort', () =>
         reject(new UserError(messages.timeout)), {once:true})),
     ])
@@ -139,7 +139,7 @@ export async function recognize(image:string, signal:AbortSignal, retry:()=>void
   let cost:number | undefined = 0
   for (let pass=0; pass<2; pass++) {
     signal.throwIfAborted()
-    const {content,usage} = await timedRequest(image,signal,options)
+    const {content,usage} = await timed(signal, s => request(image,s,options))
     if (options.model === flagship) {
       if (usage && cost !== undefined) cost += estimatedCost(usage)
       else cost = undefined
@@ -159,6 +159,53 @@ export async function recognize(image:string, signal:AbortSignal, retry:()=>void
     }
     if (!result.foods.length) throw new UserError('没找到食物，请把餐盘拍清楚或手动录入。')
     return {...result, model:options.model, cost, calls:pass+1}
+  }
+  throw new UserError(messages.invalid)
+}
+
+async function requestEstimate(name:string, grams:number | undefined, signal:AbortSignal) {
+  let response: Reply
+  if (native) {
+    const {value} = await Preferences.get(storage)
+    if (!keyValid(value)) throw new UserError(messages.missing)
+    signal.throwIfAborted()
+    const res = await CapacitorHttp.post({
+      url:vision.endpoint, data:textEstimateBody({name,grams}), connectTimeout:vision.timeout,
+      readTimeout:vision.timeout, disableRedirects:true,
+      headers:{Authorization:'Bearer ' + value,'Content-Type':'application/json'},
+    })
+    response = visionReply(res.status,res.data)
+  } else {
+    response = await local('estimate', grams === undefined ? {name} : {name,grams}, signal)
+  }
+  const {status,code,content} = response
+  if ((status !== undefined && status !== 200) || code) throw new UserError(apiError(status ?? 200,code))
+  return content || ''
+}
+
+export async function estimateByName(name:string, grams:number | undefined, signal:AbortSignal, retry:()=>void) {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.length > 40) throw new UserError('请先填写 40 字以内的食物名称。')
+  if (grams !== undefined && (!Number.isFinite(grams) || grams < 0.1 || grams > 10000)) {
+    throw new UserError('请填写 0.1 到 10000 之间的食物克数，或留空由 AI 估算。')
+  }
+  for (let pass=0; pass<2; pass++) {
+    signal.throwIfAborted()
+    const content = await timed(signal, s => requestEstimate(trimmed,grams,s))
+    let result
+    try {
+      result = parseResult(content)
+      if (result.foods.length !== 1) throw Error('count')
+    } catch {
+      if (pass === 0) { retry(); continue }
+      throw new UserError('两次都没能读懂估算结果。请稍后重试或手动填写。')
+    }
+    const base = result.foods[0]
+    const targetGrams = grams ?? base.grams
+    const scaled = grams !== undefined && Math.abs(base.grams - grams) > 1e-6
+      ? quantify(base, grams / base.grams) : quantify(base)
+    const food:Food = {name:trimmed, grams:targetGrams, source:'manual', ...scaled}
+    return {food, note:result.note, model:textEstimateModel}
   }
   throw new UserError(messages.invalid)
 }

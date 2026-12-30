@@ -331,7 +331,7 @@ test('保存后的 AI 记录只有明确重新估算才发缩略图，其余食�
   await page.getByLabel('食物名称').first().fill('糙米饭')
   await expect(page.locator('.reestimate')).toContainText('缩略图')
   expect(sent).toHaveLength(0)
-  await click(page,'付费重新估算')
+  await click(page,'重新估算')
   await expect(button(page,'保存修改')).toBeVisible()
   expect(sent).toHaveLength(1)
   expect(sent[0]).toMatchObject({image:photo,paid:true})

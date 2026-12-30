@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Camera, ChevronLeft, PenLine, Plus, Trash2, RefreshCw, LoaderCircle, Utensils } from 'lucide-react'
+import { Camera, ChevronLeft, PenLine, Plus, Trash2, RefreshCw, LoaderCircle, Sparkles, Utensils } from 'lucide-react'
 import { Capture } from './Capture'
 import { ActionSheet } from './MealActions'
 import { db, StaleMeal } from './db'
 import { validDay } from './calendarDates'
 import { useModel } from './ModelPicker'
-import { friendly, recognize, type Review } from './aiProvider'
+import { estimateByName, friendly, recognize, type Review } from './aiProvider'
 import { flagship } from './visionConfig'
-import { blank, dateKey, draftFromFood, fmt, mealTypes, parseFood, prettyDate, renamed, sum, updateDraft, type Draft, type Food, type Meal, type MealType } from './nutrition'
+import { blank, dateKey, draftFromFood, fmt, mealTypes, parseFood, prettyDate, renamed, sum, updateDraft, validGrams, type Draft, type Food, type Meal, type MealType } from './nutrition'
 import { applyCorrections, buildCorrections, displayedWeight, parseKeepingNutrition } from './corrections'
 
 type Props = {
@@ -28,14 +28,14 @@ type FormProps = Props & {
   resumed:boolean
 }
 
-function RecordedMeals({meal,items,edit,remove}:{
-  meal:MealType;items:Meal[];edit:(record:Meal)=>void;remove:(record:Meal)=>void
+function RecordedMeals({meal,items,edit,remove,disabled}:{
+  meal:MealType;items:Meal[];edit:(record:Meal)=>void;remove:(record:Meal)=>void;disabled?:boolean
 }) {
   return <section className="recorded-meals" aria-label={meal+'已有记录'}>
     <h2>{meal}已有 {items.length} 条记录</h2>
     <div className="saved-items">
       {items.map(item=><div key={item.id} className="saved-item">
-        <button className="edit-record" type="button" onClick={()=>edit(item)}>
+        <button className="edit-record" type="button" disabled={disabled} onClick={()=>edit(item)}>
         {item.thumbnail ? <img className="thumb" src={item.thumbnail} alt=""/> :
           <span className="saved-icon"><Utensils size={18}/></span>}
         <span className="saved-foods">
@@ -44,7 +44,7 @@ function RecordedMeals({meal,items,edit,remove}:{
         </span>
           <span className="edit-action"><PenLine size={15}/>编辑</span>
         </button>
-        <button type="button" className="delete-record" aria-label="删除记录" onClick={()=>remove(item)}>
+        <button type="button" className="delete-record" aria-label="删除记录" disabled={disabled} onClick={()=>remove(item)}>
           <Trash2 size={15}/>删除
         </button>
       </div>)}
@@ -108,12 +108,16 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
   const [deleting,setDeleting] = useState<Meal>()
   const task = useRef<AbortController | null>(null)
   const [progress,setProgress] = useState('')
+  const [estimating,setEstimating] = useState<number | null>(null)
+  const [estimateProgress,setEstimateProgress] = useState('')
+  const [estimateNotes,setEstimateNotes] = useState<Record<number,string>>({})
   const [note,setNote] = useState(review?.note)
   const [billing,setBilling] = useState({calls:review?.calls ?? 0, cost:review?.cost})
   const [corrected,setCorrected] = useState(false)
   const pending = rows.filter(renamed).length
   const paid = review?.model === flagship
   const scanning = !!progress
+  const working = scanning || estimating !== null
   const results = rows.map(parseFood)
   const foods = results.filter((item): item is Food => typeof item !== 'string')
   const total = sum(foods)
@@ -135,13 +139,60 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
   function change(index: number, patch: Partial<Draft>) {
     setError('')
     setCorrected(false)
+    setEstimateNotes(current => {
+      if (!(index in current)) return current
+      const next = {...current}
+      delete next[index]
+      return next
+    })
     setRows(rows.map((row, i) => index === i ? updateDraft(row,patch) : row))
   }
   function stop() {
+    const wasEstimating = estimating !== null
     task.current?.abort()
     task.current = null
     setProgress('')
-    setError('已停止，修改内容已保留。' + (paid ? '已发送的请求仍可能计费。' : ''))
+    setEstimating(null)
+    setEstimateProgress('')
+    setError(wasEstimating ? '已停止估算，输入内容已保留。' : '已停止，修改内容已保留。' + (paid ? '已发送的请求仍可能计费。' : ''))
+  }
+  async function estimateRow(index: number) {
+    if (task.current || busy || discard) return
+    if (review?.demo) return setError('离线示例不联网，请在正常记录页面使用估计含量。')
+    const row = rows[index]
+    if (!row || row.estimate) return
+    const name = row.name.trim()
+    if (!name) return setError('食物 ' + (index + 1) + '：请先填写食物名称，再点击估计含量')
+    const gramsText = row.grams.trim()
+    if (gramsText && !validGrams(gramsText)) {
+      return setError('食物 ' + (index + 1) + '：请填写 0.1 到 10000 之间的食物克数，或留空由 AI 估算')
+    }
+    const grams = gramsText ? Number(gramsText) : undefined
+    setError('')
+    const controller = new AbortController()
+    task.current = controller
+    setEstimating(index)
+    setEstimateProgress('正在估算营养含量…')
+    try {
+      const result = await estimateByName(name, grams, controller.signal, () => {
+        if (!controller.signal.aborted) setEstimateProgress('正在重试，最后一次…')
+      })
+      if (controller.signal.aborted) return
+      const filled = draftFromFood(result.food)
+      setRows(current => current.map((item, i) => i === index ? filled : item))
+      setEstimateNotes(current => ({
+        ...current,
+        [index]: 'AI 估算，仅供参考' + (result.note ? ' · ' + result.note : ''),
+      }))
+    } catch (e) {
+      if (!controller.signal.aborted) setError(friendly(e))
+    } finally {
+      if (task.current === controller) {
+        task.current = null
+        setEstimating(null)
+        setEstimateProgress('')
+      }
+    }
   }
   async function reestimate() {
     if (!pending || task.current || !review || busy || discard) return
@@ -228,10 +279,10 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
   }}>
     <form onSubmit={submit} noValidate>
       <div className="editor-top">
-        <button type="button" onClick={back} disabled={scanning || busy} aria-label="返回"><ChevronLeft/></button>
+        <button type="button" onClick={back} disabled={working || busy} aria-label="返回"><ChevronLeft/></button>
         <h1 id="entry-title">{existing ? '编辑记录' : review?.demo ? '示例体验' : review ? '核对识别结果' : '记录'+meal}</h1>
         {existing ? <input type="date" aria-label="记录日期" value={recordDay} min="0001-01-01" max={dateKey()}
-          disabled={scanning || busy || discard} onChange={e=>{setRecordDay(e.target.value);setError('')}}/> : <span>{prettyDate(day)}</span>}
+          disabled={working || busy || discard} onChange={e=>{setRecordDay(e.target.value);setError('')}}/> : <span>{prettyDate(day)}</span>}
       </div>
       <div className="editor-body" inert={scanning || busy || discard}>
         {image && <div className="review-info">
@@ -251,35 +302,50 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
         }</p>}
         <h2>选择餐次</h2>
         <div className="switches mb-5">
-          {mealTypes.map(t => <button key={t} type="button" aria-pressed={t === meal} onClick={() => setMeal(t)}>{t}</button>)}
+          {mealTypes.map(t => <button key={t} type="button" disabled={working} aria-pressed={t === meal} onClick={() => setMeal(t)}>{t}</button>)}
         </div>
         {resumed && <p role="status" className="draft-note">修改已保存，可以继续填写新记录。</p>}
         {available.length > 0 && <>
-          <RecordedMeals meal={meal} items={available} edit={record=>edit(record,{type:meal,rows,thumbnail})} remove={setDeleting}/>
+          <RecordedMeals meal={meal} items={available} disabled={working} edit={record=>edit(record,{type:meal,rows,thumbnail})} remove={setDeleting}/>
           <h2>新增记录</h2>
         </>}
         {rows.map((row, index) => {
           const value = results[index]
           const dirty = renamed(row)
+          const rowEstimating = estimating === index
           return <fieldset key={index} className={'panel' + (dirty ? ' needs-estimate' : '')}>
             <div className="flex items-center justify-between mb-4">
               <h2>食物 {index+1}{row.estimate && <small className="confidence">{dirty ? '名称已修改' : '可信度'+row.estimate.confidence}</small>}</h2>
-              {(rows.length > 1 || row.estimate) && <button type="button" className="remove" aria-label={'删除食物 ' + (index+1)}
-                onClick={() => { setRows(rows.length === 1 ? [{...blank(),basis}] : rows.filter((_,i) => i !== index)); setError(''); setCorrected(false) }}><Trash2 size={18}/></button>}
+              {(rows.length > 1 || row.estimate) && <button type="button" className="remove" disabled={working} aria-label={'删除食物 ' + (index+1)}
+                onClick={() => {
+                  setRows(rows.length === 1 ? [{...blank(),basis}] : rows.filter((_,i) => i !== index))
+                  setEstimateNotes(current => {
+                    if (rows.length === 1) return {}
+                    const next:Record<number,string> = {}
+                    for (const [k,v] of Object.entries(current)) {
+                      const i = Number(k)
+                      if (i < index) next[i] = v
+                      else if (i > index) next[i - 1] = v
+                    }
+                    return next
+                  })
+                  setError('')
+                  setCorrected(false)
+                }}><Trash2 size={18}/></button>}
             </div>
             <div className="grid grid-cols-[1.7fr_1fr] gap-3">
-              <label>食物名称<input value={row.name} maxLength={40} placeholder="如 鸡胸肉" autoComplete="off"
+              <label>食物名称<input value={row.name} maxLength={40} placeholder="如 鸡胸肉" autoComplete="off" disabled={working}
                 onChange={e => change(index, {name:e.target.value})}/></label>
-              <label>重量 (g)<input value={existing ? row.grams : displayedWeight(row)} placeholder={dirty ? (row.weightEdited ? 'AI 估重' : '原 '+row.grams+'g') : '150'} inputMode="decimal"
+              <label>重量 (g)<input value={existing ? row.grams : displayedWeight(row)} placeholder={dirty ? (row.weightEdited ? 'AI 估重' : '原 '+row.grams+'g') : '150'} inputMode="decimal" disabled={working}
                 onChange={e => change(index, {grams:e.target.value, weightEdited:true})}/></label>
             </div>
             {row.estimate && dirty ? <div className="correction">
               <p>{row.weightEdited ? '重新估算时沿用填写的克数，留空可让 AI 估重。' :
                 '直接保存沿用 '+row.grams+' g。选 AI 会重新估重，手填克数优先。'}</p>
               <div>
-                <button type="button" onClick={() => change(index, {name:row.estimate!.name,
+                <button type="button" disabled={working} onClick={() => change(index, {name:row.estimate!.name,
                   grams:row.grams || String(row.estimate!.grams)})}>撤销改名</button>
-                <button type="button" onClick={() => change(index, {estimate:undefined, grams:displayedWeight(row), basis})}>手动填营养</button>
+                <button type="button" disabled={working} onClick={() => change(index, {estimate:undefined, grams:displayedWeight(row), basis})}>手动填营养</button>
               </div>
             </div> : row.estimate ? <div className="estimate">
               {typeof value === 'string' ? <p>{value}</p> : <>
@@ -290,20 +356,30 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
               </>}
             </div> : <><div className="switches my-4">
               {(['portion','100g'] as const).map(option =>
-                <button type="button" key={option} aria-pressed={row.basis === option}
+                <button type="button" key={option} disabled={working} aria-pressed={row.basis === option}
                   onClick={() => {if (option!==row.basis) change(index, {basis:option})}}>{option === 'portion' ? '本份合计' : '每 100 克'}</button>)}
             </div>
             <div className="grid grid-cols-3 gap-3">
               {macros.map(([key, label]) => <label key={key}>{label} (g)
-                <input inputMode="decimal" value={row[key]} placeholder="0" onChange={e => change(index, {[key]:e.target.value})}/>
+                <input inputMode="decimal" value={row[key]} placeholder="0" disabled={working} onChange={e => change(index, {[key]:e.target.value})}/>
               </label>)}
             </div>
             <p className="hint">{row.original ? '改重量会按原比例换算，也可直接修改营养值。' : row.basis === 'portion' ? '填写整份食物的营养值，没有的填 0。' : '填写每 100 克的营养值，按实际重量换算。'}</p>
+            {estimateNotes[index] && <p className="hint estimate-note" role="status">{estimateNotes[index]}</p>}
             {typeof value !== 'string' && <div className="result">本份蛋白质 {fmt(value.protein)} g · {fmt(value.kcal)} kcal</div>}
+            {rowEstimating ? <div className="estimate-row">
+              <button type="button" className="estimate-btn" disabled>
+                <LoaderCircle size={16} className="animate-spin"/>{estimateProgress}
+              </button>
+              <button type="button" className="estimate-stop" onClick={stop}>停止</button>
+            </div> : <button type="button" className="estimate-btn" disabled={working || busy || discard}
+              onClick={() => void estimateRow(index)}>
+              <Sparkles size={16}/>估计含量
+            </button>}
             </>}
           </fieldset>
         })}
-        <button type="button" className="another" onClick={addFood}><Plus size={18}/>再加一种食物</button>
+        <button type="button" className="another" disabled={working} onClick={addFood}><Plus size={18}/>再加一种食物</button>
       </div>
       {!existing && !initialReview && toast}
       <div className="editor-bottom">
@@ -319,10 +395,10 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
                 {paid && '格式异常重试可能计费两次。'}</p>
             </>}
             <div className="action-row rename-actions">
-              <button type="button" className={review?.demo ? 'primary' : 'secondary'} onClick={reestimate} disabled={discard || busy}>
-                <RefreshCw size={17}/>{review?.demo ? '模拟重新估算' : paid ? '付费重新估算' : '重新估算'}
+              <button type="button" className={review?.demo ? 'primary' : 'secondary'} onClick={reestimate} disabled={discard || busy || working}>
+                <RefreshCw size={17}/>{review?.demo ? '模拟重新估算' : '重新估算'}
               </button>
-              {!review?.demo && <button type="button" className="primary" onClick={()=>void save(true)} disabled={discard || busy}>
+              {!review?.demo && <button type="button" className="primary" onClick={()=>void save(true)} disabled={discard || busy || working}>
                 {busy ? '正在保存…' : '直接保存'}
               </button>}
             </div>
@@ -334,9 +410,9 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
           <span>蛋白质 <b>{fmt(total.protein)} g</b>　<b>{fmt(total.kcal)}</b> kcal</span>
         </div>
         <div className="action-row">
-          {!existing && !review && <button type="button" className="secondary" disabled={busy || discard}
+          {!existing && !review && <button type="button" className="secondary" disabled={busy || discard || working}
             onClick={()=>capture({type:meal,rows,thumbnail})}><Camera size={20}/>拍照识别</button>}
-          <button className="primary" disabled={busy || discard}>{review?.demo ? '结束体验' : busy ? '正在保存…' : existing ? '保存修改' : '保存这一餐'}</button>
+          <button className="primary" disabled={busy || discard || working}>{review?.demo ? '结束体验' : busy ? '正在保存…' : existing ? '保存修改' : '保存这一餐'}</button>
         </div>
         </>}
       </div>

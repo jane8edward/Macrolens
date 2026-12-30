@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { flagship, freeModel, supportedModel, vision, type Model } from './visionConfig'
+import { defaultFreeModel, flagship, freeModel, supportedModel, vision, type Model } from './visionConfig'
 
 const preference = 'meal-vision-model'
 export function useModel() {
@@ -15,10 +15,10 @@ export function useModel() {
 }
 
 export function ModelPicker({model,select}:ReturnType<typeof useModel>) {
-  const free = vision.model === 'glm-4v-flash' ? vision.model : freeModel
+  const free = defaultFreeModel()
   return <div className="model-choice" role="group" aria-label="智谱视觉模型">
     <button type="button" aria-pressed={model === flagship} onClick={() => select(flagship)}>
-      GLM-5.4 <span>付费</span>
+      GLM-5.4
     </button>
     <button type="button" aria-pressed={model !== flagship} onClick={() => select(free)}>
       {free === freeModel ? '4.6V-Flash' : '4V-Flash'} <span>免费</span>

@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {hasKey, recognize, setKey} from './aiProvider'
+import {estimateByName, hasKey, recognize, setKey} from './aiProvider'
 import {vision} from './visionConfig'
 import {fromPhone} from './photo'
 import {saveBackup} from './backupFile'
@@ -44,6 +44,14 @@ it('模拟原生调用，携带本地密钥、压缩图片和 60 秒超时',asyn
     data:{model:'glm-5.4',thinking:{type:'enabled'}},
   })
   expect(mock.post.mock.calls[0][0].data.messages[0].content[0].image_url.url).toBe('image')
+  const textEst = await estimateByName('半截玉米', undefined, new AbortController().signal, vi.fn())
+  expect(textEst.food).toMatchObject({name:'半截玉米', grams:50, source:'manual'})
+  expect(mock.post).toHaveBeenCalledTimes(2)
+  expect(mock.post.mock.calls[1][0]).toMatchObject({
+    url:vision.endpoint, headers:{Authorization:'Bearer '+key}, connectTimeout:60000, readTimeout:60000,
+    data:{model:'glm-4-air-250414'},
+  })
+  expect(typeof mock.post.mock.calls[1][0].data.messages[0].content).toBe('string')
   await setKey('')
   expect(mock.storage.remove).toHaveBeenCalledOnce()
 })
