@@ -101,7 +101,7 @@ export function Capture({meal, day, close, manual, review}:Props) {
       }}/>
       <div className={photo ? 'preview selected-photo' : 'preview'}>
         {photo ? <img src={photo.thumbnail} alt="待识别照片"/> :
-          <><img src="/bowl.png" alt="" className="sample-bowl"/>
+          <><img src="/camera-placeholder.png" alt="" className="camera-placeholder"/>
             <b>拍下完整的一餐</b><p>带上碗沿或筷子，方便估算份量</p></>}
         {progress && <div className="scanning" role="status"><LoaderCircle className="animate-spin"/>{progress}</div>}
       </div>

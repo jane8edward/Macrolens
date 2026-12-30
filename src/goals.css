@@ -1,28 +1,28 @@
-.goal-panel .switches { margin-top:14px }
-.goal-panel .switches button { font-size:16px; min-height:42px }
-.goal-panel p, .backup-panel p { font-size:13px; margin-top:10px }
-.goal-panel .primary { margin-top:14px; min-height:46px; font-size:16px; border-radius:14px }
-.goal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; align-items:end }
-.goal-fields label, .cut-hint { font-size:13px; color:#4e645a }
+.goal-panel .switches { margin-top:12px }
+.goal-panel .switches button { font-size:14px; min-height:38px }
+.goal-panel p, .backup-panel p { font-size:12px; margin-top:9px }
+.goal-panel .primary { margin-top:12px; min-height:42px; font-size:14.5px; border-radius:13px }
+.goal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; align-items:end }
+.goal-fields label, .cut-hint { font-size:12px; color:#4e645a }
 .goal-fields input {
-  display:block; margin-top:5px; width:100%; padding:10px; height:44px; font-size:16px;
-  background:#f7faf8; border:1px solid #dce6df; border-radius:12px; color:#152e24;
+  display:block; margin-top:4px; width:100%; padding:8px 10px; height:40px; font-size:14.5px;
+  background:#f7faf8; border:1px solid #dce6df; border-radius:10px; color:#152e24;
 }
-.goal-fields input::placeholder { color:#81938a; font-size:14px }
-.recommend { display:flex; align-items:center; justify-content:center; gap:6px; font-size:14px; font-weight:600;
-  height:44px; color:var(--green); background:#eef3e5; border-radius:12px }
-.cut-hint { min-height:44px; line-height:1.55; color:var(--green) }
-.backup-panel .action-row { margin-top:14px }
-.backup-panel .action-row button { min-height:45px; border-radius:13px; font-size:15px }
+.goal-fields input::placeholder { color:#81938a; font-size:12.5px }
+.recommend { display:flex; align-items:center; justify-content:center; gap:5px; font-size:13px; font-weight:600;
+  height:40px; color:var(--green); background:#eef3e5; border-radius:10px }
+.cut-hint { min-height:40px; line-height:1.5; color:var(--green) }
+.backup-panel .action-row { margin-top:12px }
+.backup-panel .action-row button { min-height:41px; border-radius:12px; font-size:13.5px }
 .panel [role=alert] { color:#ab3b24 }
 .goal-panel [role=status], .backup-panel [role=status] { color:var(--green) }
-.import-preview h2 { font-size:20px }
-.import-preview .import-info { margin:14px 0 18px; padding:14px; background:#eaf7f0; color:#195b45; border-radius:15px }
+.import-preview h2 { font-size:17px }
+.import-preview .import-info { margin:12px 0 16px; padding:12px; background:#eaf7f0; color:#195b45; border-radius:13px }
 .import-info p { margin-top:4px }
-.import-preview label { display:flex; align-items:center; gap:8px; font-weight:600; font-size:15px }
-.import-preview input { accent-color:var(--green); width:18px; height:18px }
-.import-preview .action-row { margin-top:20px }
+.import-preview label { display:flex; align-items:center; gap:8px; font-weight:600; font-size:13.5px }
+.import-preview input { accent-color:var(--green); width:17px; height:17px }
+.import-preview .action-row { margin-top:18px }
 @media(max-width:360px) {
-  .goal-fields { gap:10px }
-  .backup-panel .action-row button { font-size:14px; gap:5px }
+  .goal-fields { gap:8px }
+  .backup-panel .action-row button { font-size:13px; gap:5px }
 }

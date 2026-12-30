@@ -91,7 +91,7 @@ export function MealList({meals,onOpen}:MealOpener & {meals:Meal[]}) {
         <button className="meal-row" onClick={()=>onOpen(type)} aria-label={'编辑'+type}>
           <span className="meal-badge"><MealIcon type={type}/></span>
           <b>{type}</b>
-          <ChevronRight size={19} strokeWidth={2} aria-hidden="true"/>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden="true"/>
         </button>
         {entries.map(entry=><div className="meal-record" key={entry.id}>
           {entry.foods.map((food,index)=><details key={index}>

@@ -30,7 +30,7 @@ test('网页标题、图标和设置页显示同一版本的小食简记', async
   await button(page,'设置').click()
   const label=page.locator('.version')
   await label.scrollIntoViewIfNeeded()
-  await expect(label).toHaveText('小食简记 · 0.6.0')
+  await expect(label).toHaveText('小食简记 · 0.6.1')
   const icon=label.locator('img')
   await expect(icon).toHaveAttribute('src','/icon.svg')
   await expect.poll(()=>icon.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)

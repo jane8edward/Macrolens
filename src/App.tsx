@@ -91,9 +91,9 @@ export function App() {
   return <div className="shell">
     <main className={settings ? 'preferences' : 'diary'}>
       <header className="topbar">
-        {settings && <button aria-label="返回首页" onClick={()=>showSettings(false)}><ChevronLeft size={23}/></button>}
+        {settings && <button aria-label="返回首页" onClick={()=>showSettings(false)}><ChevronLeft size={20}/></button>}
         <h1>{settings ? '设置' : '我的饮食'}</h1>
-        {!settings && <button aria-label="设置" onClick={()=>showSettings(true)}><Settings size={21} strokeWidth={1.8}/></button>}
+        {!settings && <button aria-label="设置" onClick={()=>showSettings(true)}><Settings size={19} strokeWidth={1.8}/></button>}
       </header>
       {plan===null && <p role="alert">无法读取目标，请检查浏览器本地存储权限。</p>}
       {settings ? <Preferences plan={plan} basis={basis} setBasis={value => {
