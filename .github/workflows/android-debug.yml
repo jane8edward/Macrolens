@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -30,6 +30,20 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Locate Android SDK and install missing components
+        shell: bash
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          if [[ ! -f "$sdk/platforms/android-36/android.jar" || ! -x "$sdk/build-tools/35.0.0/apksigner" ]]; then
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$manager" ]]; then
+              manager=$(find "$sdk" -type f -name sdkmanager | sort -V | tail -1)
+            fi
+            test -x "$manager"
+            "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;35.0.0"
+          fi
       - name: Install dependencies
         run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always --no-audit
       - name: Unit tests
@@ -40,7 +54,6 @@ jobs:
           npm run test:e2e
       - name: Build Android app
         run: |
-          sdkmanager "platforms;android-36" "build-tools;35.0.0"
           npm run android:sync
           cd android
           bash ./gradlew --no-daemon :app:assembleDebug
