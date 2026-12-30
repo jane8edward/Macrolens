@@ -19,7 +19,7 @@ try {
       const png = await page.evaluate(async ({name, size}) => {
         const icon = document.querySelector('svg').cloneNode(true)
         const background = icon.querySelector('rect')
-        if (name === 'ic_launcher_round') background.setAttribute('rx','577')
+        if (name === 'ic_launcher_round') background.setAttribute('rx', icon.viewBox.baseVal.width / 2)
         if (name === 'ic_launcher_foreground') {
           // Android masks the central 72 dp of each 108 dp adaptive layer.
           background.remove()
