@@ -1,15 +1,15 @@
 # 肌食记 · 增肌与减脂饮食记录
 
-M5 · Android 0.5.1。每位使用者自行填写智谱 Key。手动记餐、目标、备份、查历史、换餐次和示例体验无需账号或 API Key。饮食记录只存本地，确认识别时会把压缩照片和选填的食材说明发送给智谱；手动记餐点击「估计含量」时仅发送食物名称和可选重量。
+M5 · Android 0.5.2。每位使用者自行填写智谱 Key。手动记餐、目标、备份、查历史、换餐次和示例体验无需账号或 API Key。饮食记录只存本地，确认识别时会把压缩照片和选填的食材说明发送给智谱；手动记餐点击「估计含量」时仅发送食物名称和可选重量。
 
 ## 在安卓手机安装
 
-1. 登录有权限的 GitHub 账号，点开 [Android Debug APK 构建记录](https://github.com/jane8edward/Macrolens/actions/workflows/android-debug.yml)。选有绿色对勾的运行，往下翻到 Artifacts，点 **Macrolens-debug** 下载压缩包。若已过期，回到上面的页面，点「Run workflow」→「main」→「Run workflow」，等出现绿色对勾。
-2. 在手机「文件管理」→「下载」解压 ZIP，点 Macrolens-debug.apk →「安装」→「打开」。若系统询问权限，仅对本次使用的文件管理器允许安装，装好后可关闭此权限。应用名为「肌食记」，包名 cn.jishiji.diary。最低 Android 7.0，建议使用更新过的 Android System WebView。
+1. 登录有权限的 GitHub 账号，点开 [Android APK 构建记录](https://github.com/jane8edward/Macrolens/actions/workflows/android-debug.yml)。选有绿色对勾的运行，往下翻到 Artifacts，点 **Macrolens-apk** 下载压缩包。若已过期，回到上面的页面，点「Run workflow」→「main」→「Run workflow」，等出现绿色对勾。
+2. 在手机「文件管理」→「下载」解压 ZIP，点 Macrolens.apk →「安装」→「打开」。若系统询问权限，仅对本次使用的文件管理器允许安装，装好后可关闭此权限。应用名为「肌食记」，包名 cn.jishiji.diary。最低 Android 7.0，建议使用更新过的 Android System WebView。
 3. 打开「设置」→「拍照识别」→ 粘贴自己的[智谱模型标准 API Key](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) →「保存密钥」。手机不会继承电脑、他人或备份里的密钥。只有确认调用时才发送照片，费用计入密钥所属账号。
 4. 点「首页」→「午餐」右侧「编辑」→「拍照识别」→「拍照」或「从相册选图」。核对所选模型和费用再点识别。详见 [M5 手机验收清单](docs/M5验收.md)。
 
-这是调试包，云端不同构建和本机生成的签名可能不同。更新前先导出备份，安装冲突时请按验收清单保留旧数据。每次构建会运行单元测试和 390×844 浏览器测试，随后生成并校验 APK，下载文件保留 14 天。工作流不需要智谱密钥。
+从 `0.5.2` 起，云端构建使用固定签名证书，后续新版本可直接覆盖安装，保留已有记录和智谱 Key。若手机上装的是更早的 `0.5.0`/`0.5.1` 调试包，仅本次升级需先导出备份、卸载旧版再装新版。每次构建会运行单元测试和 390×844 浏览器测试，随后生成并校验 APK，下载文件保留 14 天。工作流不需要智谱密钥。
 
 [直接打开本机预览](http://127.0.0.1:5173/) · [目标与备份验收](docs/M4验收.md) · [日历和换餐次验收](docs/M3验收.md) · [识图验收](docs/M2验收.md)
 

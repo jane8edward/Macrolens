@@ -85,7 +85,7 @@ function Preferences({ basis, setBasis, plan }: {basis: Draft['basis']; setBasis
       </div>
       <p>蛋白质和碳水每克计 4 千卡，脂肪每克计 9 千卡。热量由应用自动换算。</p>
     </section>
-    <p className="version">肌食记 · 0.5.1</p>
+    <p className="version">肌食记 · 0.5.2</p>
   </>
 }
 

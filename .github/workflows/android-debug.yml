@@ -1,4 +1,4 @@
-name: Android Debug APK
+name: Android APK
 
 on:
   workflow_dispatch:
@@ -52,23 +52,66 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e
+      - name: Prepare signing configuration
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" && -n "$KEY_ALIAS" && -n "$KEY_PASS" ]]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/macrolens-release.jks"
+            chmod 600 "$RUNNER_TEMP/macrolens-release.jks"
+            echo "SIGNING_MODE=release" >> "$GITHUB_ENV"
+          elif [[ "${{ github.repository }}" == "jane8edward/Macrolens" ]]; then
+            echo "Missing Android signing secrets in repository settings." >&2
+            exit 1
+          else
+            echo "SIGNING_MODE=debug" >> "$GITHUB_ENV"
+          fi
       - name: Build Android app
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           npm run android:sync
           cd android
-          bash ./gradlew --no-daemon :app:assembleDebug
+          if [[ "$SIGNING_MODE" == "release" ]]; then
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/macrolens-release.jks"
+            bash ./gradlew --no-daemon :app:assembleRelease
+          else
+            bash ./gradlew --no-daemon :app:assembleDebug
+          fi
       - name: Verify APK and signature
+        shell: bash
         run: |
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          if [[ "$SIGNING_MODE" == "release" ]]; then
+            apk=android/app/build/outputs/apk/release/app-release.apk
+            out=Macrolens.apk
+            artifact=Macrolens-apk
+          else
+            apk=android/app/build/outputs/apk/debug/app-debug.apk
+            out=Macrolens-debug.apk
+            artifact=Macrolens-debug
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
           unzip -p "$apk" assets/capacitor.config.json | grep -q 'cn.jishiji.diary'
           if unzip -Z1 "$apk" | grep -E '(^|/)\.env|\.(keystore|jks)$'; then exit 1; fi
-          cp "$apk" Macrolens-debug.apk
-          sha256sum Macrolens-debug.apk
+          cp "$apk" "$out"
+          sha256sum "$out"
+          echo "APK_FILE=$out" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=$artifact" >> "$GITHUB_ENV"
+      - name: Clean up signing key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/macrolens-release.jks"
       - uses: actions/upload-artifact@v6
         with:
-          name: Macrolens-debug
-          path: Macrolens-debug.apk
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ env.APK_FILE }}
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
