@@ -1,16 +1,32 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Camera, ChevronLeft, Plus, Trash2, RefreshCw, LoaderCircle } from 'lucide-react'
-import { Capture } from './Capture'
+import { createPortal } from 'react-dom'
+import { ChevronLeft, Plus, Trash2, RefreshCw, LoaderCircle, X } from 'lucide-react'
+import { useBackHandler } from './backNav'
+import { MealComposer, type Message } from './MealComposer'
 import { ActionSheet, type Choice } from './MealActions'
 import { db, StaleMeal } from './db'
 import { validDay } from './calendarDates'
 import { useModel } from './ModelPicker'
-import { estimateByName, friendly, recognize, type Review } from './aiProvider'
+import { estimateByName, friendly, hasKey, parseResult, recognize, type Review } from './aiProvider'
 import { flagship } from './visionConfig'
 import { blank, dateKey, draftFromFood, fmt, mealTypes, parseFood, prettyDate, renamed, sum, updateDraft, validGrams, type Draft, type Food, type Meal, type MealType } from './nutrition'
 import { applyCorrections, buildCorrections, displayedWeight, parseKeepingNutrition } from './corrections'
 
+function example(): Review {
+  return {
+    thumbnail:'/bowl.png', demo:true,
+    ...parseResult(JSON.stringify({
+      foods:[
+        {name:'鸡胸肉',grams:150,protein:46.5,carbs:0,fat:5.4,kcal:235,confidence:'中'},
+        {name:'米饭',grams:100,protein:2.6,carbs:25.9,fat:0.3,kcal:117,confidence:'低'},
+      ],
+      note:'模拟数据，仅供试用。米饭份量根据碗的大小估算。',
+    })),
+  }
+}
+
 type Props = {
+  demo?:boolean
   type: MealType; day: string; basis: Draft['basis']
   records:Meal[]; toast:ReactNode; notify:(text:string,deleted?:Meal)=>void
   cancel: () => void; saved: (value: MealType, day:string, updated:boolean) => void
@@ -20,12 +36,36 @@ const macros = [['protein','蛋白质'],['carbs','碳水'],['fat','脂肪']] as 
 
 const started = (r:Draft) => !!(r.name.trim() || r.grams || r.protein || r.carbs || r.fat)
 
-type ManualDraft = {type:MealType; rows:Draft[]; thumbnail?:string}
+type ManualDraft = {type:MealType; rows:Draft[]; thumbnail?:string; source?:Blob}
 type FormProps = Props & {
-  review?:Review; thumbnail?:string; manualRows:Draft[]; existing?:Meal
-  capture:(draft:ManualDraft)=>void
+  review?:Review; thumbnail?:string; photoSource?:Blob; manualRows:Draft[]; existing?:Meal
+  message:Message; updateMessage:(value:Message)=>void
+  analyze:(draft:ManualDraft,result:Review)=>void
   edit:(record:Meal,draft:ManualDraft)=>void
   resumed:boolean
+}
+
+function PhotoLightbox({source,fallback,close}:{source?:Blob; fallback:string; close:()=>void}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [url,setUrl] = useState(fallback)
+  useEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  useEffect(() => {
+    if (!source) { setUrl(fallback); return }
+    const objectUrl = URL.createObjectURL(source)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [source, fallback])
+  useBackHandler(true, close)
+  return createPortal(<dialog ref={ref} className="photo-lightbox" aria-label="查看原图"
+    onCancel={e => { e.preventDefault(); close() }}
+    onClick={e => { if (e.target === ref.current) close() }}>
+    <button type="button" className="lightbox-close" aria-label="关闭大图" onClick={close}><X size={22}/></button>
+    <img src={url} alt="本餐原图"/>
+  </dialog>, document.body)
 }
 
 function RecordedMeals({meal,items,edit,choose,disabled}:{
@@ -56,42 +96,47 @@ export function Entry(props:Props) {
   const [draft,setDraft] = useState<ManualDraft>(()=>({
     type:props.type, rows:[{...blank(),basis:props.basis}],
   }))
-  const [camera,setCamera] = useState(false)
-  const [review,setReview] = useState<Review>()
+  const [message,setMessage] = useState<Message>({text:''})
+  const [review,setReview] = useState<Review|undefined>(()=>props.demo ? example() : undefined)
   const [editing,setEditing] = useState<Meal>()
   const [resumed,setResumed] = useState(false)
   function cancel() {
-    if (review) setReview(undefined)
+    if (props.demo) props.cancel()
+    else if (review) setReview(undefined)
     else if (editing) setEditing(undefined)
     else props.cancel()
   }
   function saved(type:MealType,day:string,updated:boolean) {
-    if (editing && (draft.rows.some(started) || draft.thumbnail)) {
+    if (editing && (draft.rows.some(started) || draft.thumbnail || message.photo || message.reference || message.text.trim())) {
       setEditing(undefined)
       setResumed(true)
     } else props.saved(type,day,updated)
   }
-  if (camera) return <Capture meal={draft.type} day={props.day}
-    close={()=>setCamera(false)}
-    manual={thumb=>{
-      if (thumb) setDraft({...draft,thumbnail:thumb})
-      setCamera(false)
-    }}
-    review={result=>{setReview(result);setCamera(false)}}/>
   return <EntryForm key={editing?.id ?? (review ? 'review' : 'form')} {...props}
     existing={editing} type={editing?.type ?? draft.type}
-    manualRows={draft.rows} thumbnail={draft.thumbnail} review={review}
+    manualRows={draft.rows} thumbnail={draft.thumbnail} photoSource={draft.source} review={review}
     cancel={cancel} saved={saved} resumed={resumed}
     edit={(record,snapshot)=>{setDraft(snapshot);setResumed(false);setEditing(record)}}
-    capture={snapshot=>{setDraft(snapshot);setResumed(false);setCamera(true)}}/>
+    message={message} updateMessage={setMessage}
+    analyze={(snapshot,result)=>{setDraft(snapshot);setResumed(false);setReview(result)}}/>
 }
 
-function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumbnail, existing, manualRows, capture, records, edit, resumed, toast, notify}: FormProps) {
+function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumbnail:attached, photoSource:attachedSource, existing, manualRows, message, updateMessage, analyze, records, edit, resumed, toast, notify}: FormProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [meal, setMeal] = useState(type)
   const [recordDay, setRecordDay] = useState(day)
-  const {model} = useModel()
+  const modelChoice = useModel()
+  const {model}=modelChoice
+  const [thumbnail,setThumbnail]=useState(attached)
+  const [photoSource,setPhotoSource]=useState(attachedSource)
+  const [zoomPhoto,setZoomPhoto]=useState(false)
+  const composing=!existing && !initialReview
+  const [manualOpen,setManualOpen]=useState(()=>!composing || manualRows.some(started) || !!attached)
+  const hasMessage=!!(message.photo || message.text.trim())
+  const [preparing,setPreparing]=useState(false)
+  const [sendError,setSendError]=useState('')
   const image = existing ? existing.thumbnail : initialReview?.thumbnail ?? thumbnail
+  const fullSource = existing ? undefined : initialReview?.source ?? photoSource
   const review:Review|undefined = existing?.foods.some(f=>f.source==='ai')
     ? {foods:existing.foods, note:existing.note ?? '', thumbnail:image ?? '', upload:image, model, cost:0}
     : initialReview
@@ -117,7 +162,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
   const pending = rows.filter(renamed).length
   const paid = review?.model === flagship
   const scanning = !!progress
-  const working = scanning || estimating !== null
+  const working = scanning || preparing || estimating !== null
   const results = rows.map(parseFood)
   const foods = results.filter((item): item is Food => typeof item !== 'string')
   const total = sum(foods)
@@ -126,6 +171,11 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
     el.showModal()
     return () => {task.current?.abort(); el.close()}
   }, [])
+  useBackHandler(true, () => {
+    if (task.current) stop()
+    else if (discard) setDiscard(false)
+    else back()
+  })
   function back() {
     if (busy || task.current) return
     if (review?.demo) return cancel()
@@ -133,7 +183,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
       if (recordDay===day && meal===type && JSON.stringify(rows)===JSON.stringify(existing.foods.map(draftFromFood))) return cancel()
       return setDiscard(true)
     }
-    if (rows.some(started)) setDiscard(true)
+    if (rows.some(started) || (composing && (hasMessage || message.reference || thumbnail))) setDiscard(true)
     else cancel()
   }
   function change(index: number, patch: Partial<Draft>) {
@@ -154,7 +204,46 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
     setProgress('')
     setEstimating(null)
     setEstimateProgress('')
+    if(composing && !wasEstimating) return setSendError('已停止，图文已保留。')
     setError(wasEstimating ? '已停止估算，输入内容已保留。' : '已停止，修改内容已保留。' + (paid ? '已发送的请求仍可能计费。' : ''))
+  }
+  async function send() {
+    if (!composing || !hasMessage || task.current || working || busy || discard) return
+    const controller=new AbortController()
+    task.current=controller
+    setError('')
+    setSendError('')
+    setProgress('正在分析饮食…')
+    const hint=message.text.trim()
+    const photo=message.photo
+    try {
+      if(!await hasKey()) {
+        if (!controller.signal.aborted) setSendError('请先在设置中填写智谱 API Key。')
+        return
+      }
+      if(controller.signal.aborted) return
+      const result=await recognize(photo?.upload ?? '', controller.signal, ()=>{
+        if(!controller.signal.aborted) setProgress('正在重试，最后一次…')
+      },{model,paid:model===flagship,hint})
+      if(!controller.signal.aborted) analyze({type:meal,rows,thumbnail,source:photoSource},{
+        ...result, thumbnail:photo?.thumbnail, upload:photo?.upload, source:photo?.source, hint,
+      })
+    } catch(e) {
+      if(!controller.signal.aborted) setSendError(friendly(e))
+    } finally {
+      if(task.current===controller) {task.current=null;setProgress('')}
+    }
+  }
+  function useManual() {
+    if(message.photo) { setThumbnail(message.photo.thumbnail); setPhotoSource(message.photo.source) }
+    setManualOpen(true)
+    const text=message.text.trim()
+    const copy=!!text && !rows.some(started) && text.length<=40
+    if(copy) change(0,{name:text})
+    const reference=[message.reference,copy ? '' : text].filter(Boolean).join('、')
+    updateMessage({text:'', reference})
+    setSendError('')
+    requestAnimationFrame(() => dialog.current?.querySelector('fieldset input')?.scrollIntoView({block:'center'}))
   }
   async function estimateRow(index: number) {
     if (task.current || busy || discard) return
@@ -209,14 +298,14 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
       setCorrected(true)
       return
     }
-    if (!review.upload || !review.model) return setError('照片已失效，请手动填写或重新选图。')
+    if (!review.model) return setError('请在设置中选择识别模型。')
     const controller = new AbortController()
     task.current = controller
     setProgress('正在按新菜名估算…')
     // Count requests as they start. Missing usage (e.g. cancelled request) must not look free.
     setBilling({calls:billing.calls+1,cost:undefined})
     try {
-      const result = await recognize(review.upload, controller.signal, () => {
+      const result = await recognize(review.upload ?? '', controller.signal, () => {
         if (controller.signal.aborted) return
         setProgress('正在重试，最后一次…')
         setBilling({calls:billing.calls+2,cost:undefined})
@@ -248,7 +337,8 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
     if (!pending) void save()
   }
   async function save(keepNutrition=false) {
-    if (busy || discard || task.current || (pending && !keepNutrition)) return
+    if (busy || working || discard || task.current || (pending && !keepNutrition)) return
+    if (composing && hasMessage) return setSendError('还有未发送的图文，请先发送或转为手动录入。')
     if (review?.demo) return cancel()
     if (!validDay(recordDay,dateKey())) return setError('请选择今天或之前的有效日期。')
     const values = keepNutrition ? rows.map(parseKeepingNutrition) : results
@@ -263,7 +353,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
       const items = values.filter((v): v is Food => typeof v !== 'string')
       const savedNote = items.some(f => f.source === 'ai') ? note : undefined
       if (existing) await db.edit(existing,recordDay,meal,items,savedNote)
-      else await db.record(recordDay,meal,items,image ? {thumbnail:image,note:savedNote} : undefined)
+      else await db.record(recordDay,meal,items,{thumbnail:image || undefined,note:savedNote})
       saved(meal,recordDay,!!existing)
     } catch (e) {
       setError(e instanceof StaleMeal ? e.message : '保存失败，请检查浏览器存储权限或剩余空间后重试。')
@@ -277,7 +367,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
     else if (discard) setDiscard(false)
     else back()
   }}>
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={submit} noValidate inert={discard}>
       <div className="editor-top">
         <button type="button" onClick={back} disabled={working || busy} aria-label="返回"><ChevronLeft/></button>
         <h1 id="entry-title">{existing ? '编辑记录' : review?.demo ? '示例体验' : review ? '核对识别结果' : '记录'+meal}</h1>
@@ -285,8 +375,10 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
           disabled={working || busy || discard} onChange={e=>{setRecordDay(e.target.value);setError('')}}/> : <span>{prettyDate(day)}</span>}
       </div>
       <div className="editor-body" inert={scanning || busy || discard}>
-        {image && <div className="review-info">
-          <img src={image} alt="本餐照片"/>
+        {(image || review) && <div className="review-info">
+          {image && <button type="button" className="review-photo-btn" aria-label="查看大图" onClick={()=>setZoomPhoto(true)}>
+            <img src={image} alt="本餐照片"/>
+          </button>}
           <div>
             <b>{review?.demo ? '示例数据，不会保存' : review ? '营养数据为 AI 估算，仅供参考' : '本餐将附上这张照片'}</b>
             <p>{pending && !review?.demo ? '只想简化名称？直接保存即可。换了食材，建议重新估算。' :
@@ -300,20 +392,24 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
             ? '用量不完整，请查看智谱账单'
             : '估算 ¥' + billing.cost.toFixed(4) + '，以账单为准'
         }</p>}
-        <h2>选择餐次</h2>
-        <div className="switches mb-5">
-          {mealTypes.map(t => <button key={t} type="button" disabled={working} aria-pressed={t === meal} onClick={() => setMeal(t)}>{t}</button>)}
-        </div>
+        {!existing && <>
+          <h2>选择餐次</h2>
+          <div className="switches mb-5">
+            {mealTypes.map(t => <button key={t} type="button" disabled={working} aria-pressed={t === meal} onClick={() => setMeal(t)}>{t}</button>)}
+          </div>
+        </>}
         {resumed && <p role="status" className="draft-note">修改已保存，可以继续填写新记录。</p>}
         {available.length > 0 && <>
-          <RecordedMeals meal={meal} items={available} disabled={working} edit={record=>edit(record,{type:meal,rows,thumbnail})} choose={setChoice}/>
-          <h2>新增记录</h2>
+          <RecordedMeals meal={meal} items={available} disabled={working} edit={record=>edit(record,{type:meal,rows,thumbnail,source:photoSource})} choose={setChoice}/>
+          {manualOpen && <h2>新增记录</h2>}
         </>}
+        {composing && message.reference && <p className="draft-note break-all">手动填写参考（不会保存） · {message.reference}</p>}
+        {manualOpen && <>
         {rows.map((row, index) => {
           const value = results[index]
           const dirty = renamed(row)
           const rowEstimating = estimating === index
-          return <fieldset key={index} className={'panel' + (dirty ? ' needs-estimate' : '')}>
+          return <fieldset key={index} className={'panel food-card' + (dirty ? ' needs-estimate' : '')}>
             <div className="flex items-center justify-between mb-4">
               <h2>食物 {index+1}{row.estimate && <small className="confidence">{dirty ? '名称已修改' : '可信度'+row.estimate.confidence}</small>}</h2>
               {(rows.length > 1 || row.estimate) && <button type="button" className="remove" disabled={working} aria-label={'删除食物 ' + (index+1)}
@@ -354,17 +450,13 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
                 </div>
                 <p>改克数自动换算 · 认错食物可直接改名</p>
               </>}
-            </div> : <><div className="switches my-4">
-              {(['portion','100g'] as const).map(option =>
-                <button type="button" key={option} disabled={working} aria-pressed={row.basis === option}
-                  onClick={() => {if (option!==row.basis) change(index, {basis:option})}}>{option === 'portion' ? '本份合计' : '每 100 克'}</button>)}
-            </div>
-            <div className="grid grid-cols-3 gap-3">
+            </div> : <>
+            <div className="grid grid-cols-3 gap-3 mt-3">
               {macros.map(([key, label]) => <label key={key}>{label} (g)
                 <input inputMode="decimal" value={row[key]} placeholder="0" disabled={working} onChange={e => change(index, {[key]:e.target.value})}/>
               </label>)}
             </div>
-            <p className="hint">{row.original ? '改重量会按原比例换算，也可直接修改营养值。' : row.basis === 'portion' ? '填写整份食物的营养值，没有的填 0。' : '填写每 100 克的营养值，按实际重量换算。'}</p>
+            {(row.original || row.basis === '100g') && <p className="hint">{row.original ? '改重量会按原比例换算，也可直接修改营养值。' : '当前按每 100 克填写，保存时按实际重量换算。'}</p>}
             {estimateNotes[index] && <p className="hint estimate-note" role="status">{estimateNotes[index]}</p>}
             {typeof value !== 'string' && <div className="result">本份蛋白质 {fmt(value.protein)} g · {fmt(value.kcal)} kcal</div>}
             {rowEstimating ? <div className="estimate-row">
@@ -379,10 +471,20 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
             </>}
           </fieldset>
         })}
-        <button type="button" className="another" disabled={working} onClick={addFood}><Plus size={18}/>再加一种食物</button>
+        <div className={composing ? 'manual-actions' : undefined}>
+          <button type="button" className="another" disabled={working} onClick={addFood}><Plus size={17}/>再加一种食物</button>
+          {composing && <button className="primary" disabled={busy || discard || working}>{busy ? '正在保存…' : '保存这一餐'}</button>}
+        </div>
+        </>}
       </div>
       {!existing && !initialReview && toast}
-      <div className="editor-bottom">
+      {composing ? <>
+        {error && <div role="alert" className="manual-error">{error}</div>}
+        <MealComposer value={message} choice={modelChoice} onLoading={setPreparing}
+          update={next=>{updateMessage(next);setSendError('');setError('')}}
+          progress={progress} disabled={busy || discard || working} error={sendError}
+          send={send} stop={stop} manual={useManual} manualOpen={manualOpen}/>
+      </> : <div className="editor-bottom">
         {error && <div role="alert">{error}</div>}
         {pending > 0 ? <div className="reestimate">
           {scanning ? <>
@@ -391,7 +493,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
           </> : <>
             {review?.demo ? <p>离线示例可把一项改成「煎豆腐」，不会联网。</p> : <>
               <p className="local-hint">直接保存不调用 AI，保留原营养值。改克数会按比例换算。</p>
-              <p>重新估算会把{existing ? '缩略图' : '压缩照片'}和菜名发给智谱，只重算改名的 {pending} 项。
+              <p>重新估算会把{image ? (existing ? '缩略图和' : '压缩照片和') : ''}菜名发给智谱，只重算改名的 {pending} 项。
                 {paid && '格式异常重试可能计费两次。'}</p>
             </>}
             <div className="action-row rename-actions">
@@ -406,21 +508,19 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
         </div> : <>
         {corrected && <p role="status" className="corrected">{review?.demo ? '模拟结果已更新' : '已按新菜名重新估算'}，请核对份量和营养值。</p>}
         <div className="flex items-center justify-between mb-3">
-          <b>{available.length ? '新增合计' : '本餐合计'}</b>
+          <b>本餐合计</b>
           <span>蛋白质 <b>{fmt(total.protein)} g</b>　<b>{fmt(total.kcal)}</b> kcal</span>
         </div>
         <div className="action-row">
-          {!existing && !review && <button type="button" className="secondary" disabled={busy || discard || working}
-            onClick={()=>capture({type:meal,rows,thumbnail})}><Camera size={20}/>拍照识别</button>}
           <button className="primary" disabled={busy || discard || working}>{review?.demo ? '结束体验' : busy ? '正在保存…' : existing ? '保存修改' : '保存这一餐'}</button>
         </div>
         </>}
-      </div>
+      </div>}
     </form>
     {discard && <div className="discard" role="alertdialog" aria-label="放弃记录">
       <div className="panel">
         <h2>{existing ? '放弃未保存的修改？' : initialReview ? '放弃识别结果？' : '放弃这次记录？'}</h2>
-        <p>{existing ? '原记录会保留。' : initialReview ? '将返回拍照前的手动记录页面。' : '已填写的食物还没有保存。'}</p>
+        <p>{existing ? '原记录会保留。' : initialReview ? '返回后会保留发送前的图文和手填内容。' : '本次填写的内容还没有保存。'}</p>
         <div className="flex gap-3 justify-end">
           <button onClick={cancel}>放弃</button>
           <button autoFocus onClick={() => setDiscard(false)}>继续填写</button>
@@ -428,6 +528,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
       </div>
     </div>}
   </dialog>
+  {zoomPhoto && image && <PhotoLightbox source={fullSource} fallback={review?.upload || image} close={()=>setZoomPhoto(false)}/>}
   {choice && <ActionSheet {...choice} cancel={()=>setChoice(undefined)}
     done={(text,removed)=>{setChoice(undefined);notify(text,removed)}}/>}
   </>

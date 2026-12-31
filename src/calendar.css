@@ -2,7 +2,7 @@
   inset:auto 0 0; margin:0 auto; height:auto; max-height:92dvh;
   background:white; border-radius:24px 24px 0 0; overscroll-behavior:contain;
 }
-.calendar-sheet::backdrop { background:rgb(0 0 0 / 54%) }
+.calendar-sheet::backdrop { background:rgb(0 0 0 / 50%) }
 @media (prefers-reduced-motion:no-preference) {
   .calendar-sheet[open] { animation:rise .22s ease-out }
   @keyframes rise { from { transform:translateY(100%) } }
@@ -12,54 +12,54 @@
 .sheet-title, .sheet-preview, .delete-options { display:flex; align-items:center }
 .month-head { position:relative; gap:10px; justify-content:center; margin-bottom:12px }
 .month-head h2 { min-width:104px; justify-content:center; font-size:16px }
-.month-head button, .sheet-title button { display:grid; place-items:center; width:36px; height:36px; border-radius:50% }
-.month-head .dismiss { position:absolute; right:0; color:#767975 }
+.month-head button, .sheet-title button { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; color:#262626 }
+.month-head .dismiss { position:absolute; right:0; color:#737373 }
 .week, .month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px }
 .week { margin-bottom:8px; font-size:12px; text-align:center; color:var(--muted) }
 .month-grid button {
   display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:11px;
-  min-height:44px; line-height:1.25; font-size:14px;
+  min-height:44px; line-height:1.25; font-size:14px; color:#262626;
 }
 .month-grid b { font-weight:550 }
-.month-grid small { font-size:10.5px; line-height:14px; font-weight:500; color:#61655c; max-width:100%; overflow-wrap:anywhere }
+.month-grid small { font-size:10.5px; line-height:14px; font-weight:500; color:#666; max-width:100%; overflow-wrap:anywhere }
 .month-grid small.dense { font-size:9px }
-.month-grid .recorded { background:#f1f2ef }
+.month-grid .recorded { background:#f3f3f3 }
 .month-grid [aria-current] b { text-decoration:underline; text-underline-offset:2px }
 .month-grid .hit { background:#e1f3c3; color:#365317 }
 .month-grid .hit small { color:#41611e }
-.month-grid [aria-pressed=true] { box-shadow:inset 0 0 0 1.6px #292c25 }
-.month-grid [aria-pressed=true]:not(.recorded) { background:#292c25; color:white }
+.month-grid [aria-pressed=true] { box-shadow:inset 0 0 0 1.6px #181818 }
+.month-grid [aria-pressed=true]:not(.recorded) { background:#181818; color:white }
 .month-footer { gap:8px; justify-content:space-between; border-top:1px solid var(--line); margin-top:14px; padding:13px 4px 0 }
-.month-key { gap:5px 12px; flex-wrap:wrap; font-size:11.5px; color:#666962 }
+.month-key { gap:5px 12px; flex-wrap:wrap; font-size:11.5px; color:#666 }
 .month-key small { flex-basis:100%; font-size:11.5px }
-.month-key span::before { content:""; width:8px; height:8px; background:#d7d9d3; border-radius:50%; margin-right:5px }
+.month-key span::before { content:""; width:8px; height:8px; background:#d4d4d4; border-radius:50%; margin-right:5px }
 .month-key .hit-key::before { background:#a7d45e }
-.today { flex:none; font-size:12.5px; padding:6px 13px; border:1px solid #dddfda; border-radius:20px }
-.editor-top input[type=date] { width:136px; color:var(--green); background:white; font-size:13px; border-radius:10px; padding:7px 8px; min-width:0 }
+.today { flex:none; font-size:12.5px; padding:6px 13px; border:1px solid #dcdcdc; border-radius:20px; color:#262626 }
+.editor-top input[type=date] { width:136px; color:var(--accent); background:white; font-size:13px; border-radius:10px; padding:7px 8px; min-width:0; border:1px solid #e5e5e5 }
 dialog.meal-sheet {
   inset:auto 0 0; height:fit-content; max-height:90dvh; margin:0 auto; border-radius:22px 22px 0 0; background:white;
-  box-shadow:0 -10px 50px #12332612; overscroll-behavior:contain;
+  box-shadow:0 -10px 50px rgb(0 0 0 / 12%); overscroll-behavior:contain;
 }
-dialog.meal-sheet::backdrop { background:#112e2566 }
+dialog.meal-sheet::backdrop { background:rgb(0 0 0 / 45%) }
 .meal-sheet > div { padding:16px 18px calc(20px + var(--safe)) }
 .sheet-title { justify-content:space-between; margin-bottom:13px }
 .sheet-title h2 { font-size:17px }
 .sheet-preview { padding:11px; background:var(--canvas); border-radius:14px; font-size:13px; gap:10px; overflow-wrap:anywhere }
 .sheet-preview img { width:52px; height:52px; border-radius:11px; object-fit:cover; flex-shrink:0 }
-.sheet-preview p { color:#53695d; margin-top:3px; font-size:12px; max-height:20dvh; overflow:auto }
-.sheet-hint { font-size:13px; color:#52695d; margin:15px 0 10px }
+.sheet-preview p { color:#666; margin-top:3px; font-size:12px; max-height:20dvh; overflow:auto }
+.sheet-hint { font-size:13px; color:#666; margin:15px 0 10px }
 .move-options { display:grid; grid-template-columns:repeat(4,1fr); gap:8px }
 .move-options button {
   padding:12px 0; border-radius:14px;
-  border:1px solid #e2ebe6; font-size:13px; font-weight:600;
+  border:1px solid #e5e5e5; font-size:13px; font-weight:600; color:#262626;
 }
-.move-options [aria-pressed=true] { background:#eff3f0; opacity:.55 }
-.move-options button:active:not(:disabled) { border-color:var(--green) }
+.move-options [aria-pressed=true] { background:#f0f0f0; opacity:.55 }
+.move-options button:active:not(:disabled) { border-color:var(--accent) }
 .delete-options { gap:10px }
 .delete-options button { flex:1; min-height:44px }
-.delete-options .primary { background:#b5402c; box-shadow:none }
+.delete-options .primary { background:#9e3b33; box-shadow:none }
 .toast.undo { pointer-events:auto; padding-block:5px }
-.toast.undo button { min-height:40px; padding-left:10px; color:#a9f3d0; font-weight:700 }
+.toast.undo button { min-height:40px; padding-left:10px; color:#fff; font-weight:700; text-decoration:underline; text-underline-offset:2px }
 @media(max-width:360px) {
   .month { padding-inline:8px }
   .month-grid, .week { gap:2px }

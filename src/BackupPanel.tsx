@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useBackHandler } from './backNav'
 import { db } from './db'
 import { saveBackup } from './backupFile'
 import { exportBackup, newRecords, parseBackup, restoreBackup, type Backup } from './backup'
@@ -19,6 +20,7 @@ function ImportPreview({preview,close,done}:{preview:Preview;close:()=>void;done
     el.showModal()
     return ()=>el.close()
   },[])
+  useBackHandler(true, () => { if (!busy) close() })
   async function confirm() {
     if(busy) return
     setBusy(true)
@@ -64,7 +66,7 @@ export function BackupPanel() {
     start()
     try {
       const text=await exportBackup(db)
-      const filename='小食简记-'+dateKey()+'-'+new Date().toTimeString().slice(0,8).replaceAll(':','')+'.json'
+      const filename='餐记-'+dateKey()+'-'+new Date().toTimeString().slice(0,8).replaceAll(':','')+'.json'
       setMessage(await saveBackup(filename,text))
     } catch {setError('导出失败，请检查本地存储后重试。')}
     finally {setBusy(false)}

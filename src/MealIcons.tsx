@@ -30,16 +30,16 @@ export function MealIcon({type}:{type:MealType}) {
 export function EmptyDiary() {
   return <section className="empty-diary">
     <svg aria-hidden="true" width="114" height="94" viewBox="0 0 114 94" fill="none">
-      <circle cx="57" cy="47" r="39" fill="#f4f5f1"/>
-      <circle cx="57" cy="47" r="30" fill="white" stroke="#d9ddd5" strokeWidth="2"/>
-      <circle cx="57" cy="47" r="22" stroke="#e6e9e2" strokeWidth="2"/>
-      <g stroke="#b5bcb0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="57" cy="47" r="39" fill="#f2f2f2"/>
+      <circle cx="57" cy="47" r="30" fill="white" stroke="#d4d4d4" strokeWidth="2"/>
+      <circle cx="57" cy="47" r="22" stroke="#e8e8e8" strokeWidth="2"/>
+      <g stroke="#a3a3a3" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
         <path d="M6 24v13a5 5 0 0 0 10 0V24m-5 0v13m0 5v28M104 70V24c-5 3.5-7 12-7 23h7"/>
       </g>
       <path d="M48 56c-9-17 12-18 20-21 1 18-5 26-17 23Z" fill="#b9dd72"/>
       <path d="m45 62 15-17" stroke="#698c3d" strokeWidth="2.5" strokeLinecap="round"/>
     </svg>
     <h2>暂无饮食记录</h2>
-    <p>点击下方餐次，记录这一餐</p>
+    <p>点击下方「记饮食」，记录第一餐</p>
   </section>
 }

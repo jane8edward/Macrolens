@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useBackHandler } from './backNav'
 import { db } from './db'
 import { monthDays, shiftMonth } from './calendarDates'
 import { fmt, shiftDay } from './nutrition'
@@ -21,6 +22,7 @@ function Month({today,day,onDay,proteinGoal,close}:Props & {close:()=>void}) {
     el.showModal()
     return ()=>el.close()
   },[])
+  useBackHandler(true, close)
   const month = cursor.slice(0,7)
   const {leading,days} = monthDays(month)
   const protein = useLiveQuery(()=>db.monthProtein(month).catch(()=>null),[month])

@@ -35,7 +35,7 @@ async function shot(page:Page,name:string) {
 async function upload(page:Page,buffer:Buffer) {
   const choose=page.waitForEvent('filechooser')
   await click(page,'导入备份')
-  await (await choose).setFiles({name:'小食简记.json',mimeType:'application/json',buffer})
+  await (await choose).setFiles({name:'餐记.json',mimeType:'application/json',buffer})
 }
 const examples=[1,2,4,5,6,7,9,11,12,15,17,18,19,21,22,23,26,27,28,29,30]
 function history(){
@@ -135,10 +135,12 @@ test('真实下载 JSON、损坏文件、取消、带缩略图恢复、跳过重
   await click(page,'保存目标')
   await expect(page.getByText('已保存，当前为减脂模式。')).toBeVisible()
   await click(page,'返回首页')
-  await click(page,'新增午餐')
-  await click(page,'拍照识别')
+  await click(page,'记饮食')
+  await click(page,'午餐')
+  await page.route('**/api/vision/status',r=>r.fulfill({json:{ready:false}}))
   await page.locator('input[type=file]').setInputFiles('public/bowl.png')
   await expect(page.getByAltText('待识别照片')).toBeVisible()
+  await click(page,'发送')
   await click(page,'手动录入')
   const fields=page.locator('fieldset').getByRole('textbox')
   for(const [i,v] of ['豆腐','100','10','3','9'].entries())await fields.nth(i).fill(v)
@@ -153,7 +155,7 @@ test('真实下载 JSON、损坏文件、取消、带缩略图恢复、跳过重
   const pending=page.waitForEvent('download')
   await click(page,'导出备份')
   const file=await pending
-  expect(file.suggestedFilename()).toMatch(/^小食简记-\d{4}-\d{2}-\d{2}-\d{6}\.json$/)
+  expect(file.suggestedFilename()).toMatch(/^餐记-\d{4}-\d{2}-\d{2}-\d{6}\.json$/)
   const json=await readFile(await file.path())
   const data=JSON.parse(json.toString())
   expect(data.meals[0].thumbnail===original).toBe(true)

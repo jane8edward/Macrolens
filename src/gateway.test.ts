@@ -65,6 +65,15 @@ it('在隔离的 Vite 服务上设置、转发、移除测试密钥，拒绝跨�
     expect(typeof textReq.messages[0].content).toBe('string')
     expect(textReq.messages[0].content).toContain('半截玉米')
     expect(textReq.messages[0].content).toContain('50 克')
+    const description = {image:'',hint:'1 个汉堡，1 杯牛奶',model:'glm-4.6v-flash'}
+    expect(await (await call('recognize',{...description,hint:'  '})).json()).toEqual({error:'invalid'})
+    expect(await (await call('recognize',{...description,hint:'饭'.repeat(501)})).json()).toEqual({error:'invalid'})
+    expect(await (await call('recognize',description)).json()).toEqual({content:'model output'})
+    const mealReq = JSON.parse(String(upstream.mock.calls[4][1].body))
+    expect(mealReq.model).toBe(description.model)
+    expect(typeof mealReq.messages[0].content).toBe('string')
+    expect(mealReq.messages[0].content).toContain(description.hint)
+    expect(mealReq.messages[0].content).not.toContain('image_url')
     expect(await (await call('key',{key:''})).json()).toEqual({ready:false})
     expect(await (await call('status',{})).json()).toEqual({ready:false})
   } finally {

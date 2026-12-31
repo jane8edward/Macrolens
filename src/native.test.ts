@@ -21,10 +21,10 @@ vi.mock('@capacitor/camera',()=>({
 
 it('手机导出区分已保存、取消与写入失败',async ()=>{
   mock.save.mockResolvedValueOnce({saved:true}).mockResolvedValueOnce({saved:false}).mockRejectedValueOnce(Error('storage'))
-  expect(await saveBackup('小食简记.json','{}')).toContain('已保存')
-  expect(mock.save).toHaveBeenCalledWith({filename:'小食简记.json',text:'{}'})
-  expect(await saveBackup('小食简记.json','{}')).toContain('取消')
-  await expect(saveBackup('小食简记.json','{}')).rejects.toThrow('storage')
+  expect(await saveBackup('餐记.json','{}')).toContain('已保存')
+  expect(mock.save).toHaveBeenCalledWith({filename:'餐记.json',text:'{}'})
+  expect(await saveBackup('餐记.json','{}')).toContain('取消')
+  await expect(saveBackup('餐记.json','{}')).rejects.toThrow('storage')
 })
 it('模拟原生调用，携带本地密钥、压缩图片和 60 秒超时',async ()=>{
   const key=crypto.randomUUID()

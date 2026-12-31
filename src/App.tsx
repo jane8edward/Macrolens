@@ -2,6 +2,7 @@ import { version } from '../package.json'
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronLeft, Settings } from 'lucide-react'
+import { useBackHandler } from './backNav'
 import { db } from './db'
 import { dailyTotal, dateKey,
   type Meal, type MealType, type Draft } from './nutrition'
@@ -14,14 +15,14 @@ import { BackupPanel } from './BackupPanel'
 import type { Goals } from './goals'
 import { Summary } from './Summary'
 
-function Preferences({ basis, setBasis, plan }: {basis: Draft['basis']; setBasis: (value: Draft['basis']) => void;plan?:Goals|null}) {
+function Preferences({ basis, setBasis, plan, demo }: {demo:()=>void;basis: Draft['basis']; setBasis: (value: Draft['basis']) => void;plan?:Goals|null}) {
   return <>
     {plan && <GoalPanel plan={plan}/>}
     <BackupPanel/>
-    <VisionSettings/>
+    <VisionSettings demo={demo}/>
     <section className="panel">
       <h2>营养录入</h2>
-      <p>默认按哪种方式填写营养值？每次记餐时也可以切换。</p>
+      <p>默认按哪种方式填写营养值？</p>
       <div className="switches">
         {(['portion','100g'] as const).map(option => <button key={option}
           aria-pressed={option === basis} onClick={() => setBasis(option)}>
@@ -30,7 +31,7 @@ function Preferences({ basis, setBasis, plan }: {basis: Draft['basis']; setBasis
       </div>
       <p>蛋白质和碳水每克计 4 千卡，脂肪每克计 9 千卡。热量由应用自动换算。</p>
     </section>
-    <p className="version"><img src="/icon.svg" width="40" height="40" alt=""/>小食简记 · {version}</p>
+    <p className="version"><img src="/icon.png" width="40" height="40" alt=""/>餐记 · {version}</p>
   </>
 }
 
@@ -55,7 +56,7 @@ export function App() {
     setHistoryDay(value === today ? undefined : value)
     window.scrollTo(0,0)
   }
-  const [entry, setEntry] = useState<{type: MealType; day: string}>()
+  const [entry, setEntry] = useState<{type: MealType; day: string; demo?:boolean}>()
   const [notice, setNotice] = useState<{text:string; deleted?:Meal}>()
   function notify(text:string,deleted?:Meal) { setNotice({text,deleted}) }
   async function undoDelete() {
@@ -80,6 +81,7 @@ export function App() {
     setSettings(open)
     window.scrollTo(0,0)
   }
+  useBackHandler(settings, () => showSettings(false))
   function openMeal(type: MealType) {
     setNotice(undefined)
     setEntry({type, day})
@@ -96,7 +98,7 @@ export function App() {
         {!settings && <button aria-label="设置" onClick={()=>showSettings(true)}><Settings size={19} strokeWidth={1.8}/></button>}
       </header>
       {plan===null && <p role="alert">无法读取目标，请检查浏览器本地存储权限。</p>}
-      {settings ? <Preferences plan={plan} basis={basis} setBasis={value => {
+      {settings ? <Preferences demo={()=>setEntry({type:'午餐',day,demo:true})} plan={plan} basis={basis} setBasis={value => {
         localStorage.setItem('meal-basis', value)
         setBasis(value)
       }}/> : <>

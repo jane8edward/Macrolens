@@ -1,6 +1,6 @@
 import { Camera, CameraErrorCode, MediaTypeSelection } from '@capacitor/camera'
 
-export type Photo = {upload:string; thumbnail:string}
+export type Photo = {upload:string; thumbnail:string; source?:Blob}
 
 export async function fromPhone(camera:boolean) {
   try {
@@ -45,7 +45,7 @@ export async function preparePhoto(file:Blob):Promise<Photo> {
       if (!result.startsWith('data:image/jpeg;')) throw Error()
       return result
     }
-    return {upload:jpeg(1024), thumbnail:jpeg(512)}
+    return {upload:jpeg(1024), thumbnail:jpeg(512), source:file}
   } catch {
     throw Error('无法读取这张图片，请换一张 JPG、PNG 或 WebP 照片。')
   } finally {

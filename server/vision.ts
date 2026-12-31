@@ -47,9 +47,10 @@ export async function handleVision(root: string, path: string, data: VisionInput
   const {corrections} = data
   if (corrections !== undefined && !validCorrections(corrections)) return {error:'invalid'}
   if (!supportedModel(model) || (model === flagship && data.paid !== true) ||
-    typeof hint !== 'string' || hint.length > 100) return {error:'invalid'}
+    typeof hint !== 'string' || hint.length > 500) return {error:'invalid'}
   const image = data.image
-  if (typeof image !== 'string' || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image)) return {error:'image'}
+  if (image === '' && !hint.trim() && !corrections) return {error:'invalid'}
+  if (image !== '' && (typeof image !== 'string' || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image))) return {error:'image'}
   const response = await fetch(config.endpoint, {
     method:'POST', redirect:'error', signal,
     headers: {Authorization: 'Bearer ' + key, 'Content-Type':'application/json'},

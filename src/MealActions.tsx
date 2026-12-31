@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, ConciergeBell, X } from 'lucide-react'
+import { useBackHandler } from './backNav'
 import { db, StaleMeal } from './db'
-import { fmt, mealTypes, prettyDate, type Meal, type MealType } from './nutrition'
+import { fmt, inferMeal, mealTypes, prettyDate, type Meal, type MealType } from './nutrition'
 
 import { EmptyDiary, MealIcon } from './MealIcons'
 
@@ -20,6 +21,7 @@ export function ActionSheet({entry,action,cancel,done}: Choice & {cancel:()=>voi
     el.showModal()
     return ()=>el.close()
   },[])
+  useBackHandler(true, () => { if (!busy) cancel() })
   async function act(type?:MealType) {
     if (busy) return
     setBusy(true)
@@ -74,10 +76,8 @@ export function ActionSheet({entry,action,cancel,done}: Choice & {cancel:()=>voi
 type MealOpener = {onOpen:(type:MealType)=>void}
 
 export function MealDock({onOpen}:MealOpener) {
-  return <div role="group" className="meal-dock" aria-label="新增餐次">
-    {mealTypes.map(type=><button type="button" key={type} aria-label={'新增'+type} onClick={()=>onOpen(type)}>
-      <MealIcon type={type}/><span>+ {type}</span>
-    </button>)}
+  return <div className="meal-dock">
+    <button type="button" onClick={()=>onOpen(inferMeal())}><ConciergeBell size={20} aria-hidden="true"/>记饮食</button>
   </div>
 }
 

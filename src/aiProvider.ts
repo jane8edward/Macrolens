@@ -21,9 +21,9 @@ export function parseResult(raw:string) {
   return {foods, note:result.note.trim()}
 }
 
-// upload and hint live only while reviewing this meal. Only thumbnail and note go to IndexedDB.
+// upload, source, and hint live only while reviewing this meal. Only thumbnail and note go to IndexedDB.
 export type Review = ReturnType<typeof parseResult> & {
-  thumbnail:string; demo?:boolean; model?: Model; cost?:number; calls?:number; upload?:string; hint?:string
+  thumbnail?:string; demo?:boolean; model?: Model; cost?:number; calls?:number; upload?:string; source?:Blob; hint?:string
 }
 export const native = Capacitor.isNativePlatform()
 const storage = { key:'zhipu-api-key' }
@@ -149,7 +149,7 @@ export async function recognize(image:string, signal:AbortSignal, retry:()=>void
       result = parseResult(content)
     } catch {
       if (pass === 0) { retry(); continue }
-      throw new UserError('两次都没能读懂识别结果。可以换张照片或手动录入。')
+      throw new UserError('两次都没能读懂识别结果。请调整内容或手动录入。')
     }
     if (options.corrections) {
       const expected = options.corrections.filter(item => item.reestimate)
@@ -157,7 +157,7 @@ export async function recognize(image:string, signal:AbortSignal, retry:()=>void
         throw new UserError('AI 返回的菜名与修改后的清单不一致，未套用结果。请重试或手动填写。')
       }
     }
-    if (!result.foods.length) throw new UserError('没找到食物，请把餐盘拍清楚或手动录入。')
+    if (!result.foods.length) throw new UserError('没找到食物，请补充描述、换张照片或手动录入。')
     return {...result, model:options.model, cost, calls:pass+1}
   }
   throw new UserError(messages.invalid)
