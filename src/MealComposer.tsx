@@ -76,12 +76,12 @@ export function MealComposer({value,update,send,stop,progress,disabled,error,man
   </div>
   return <section className="composer" aria-label="记饮食">
     <div className="compose-head">
-      <h2><ConciergeBell size={18} strokeWidth={2.1}/>记饮食</h2>
+      <h2><ConciergeBell size={16} strokeWidth={2.1}/>记饮食</h2>
       <div className="compose-head-actions">
         {!manualOpen && !failure && !error && <button type="button" className="manual-entry-btn" disabled={disabled}
           onClick={()=>{setFailure('');manual()}}>手动录入</button>}
         <button type="button" className="compose-fold-btn" aria-label="收起输入框" disabled={disabled}
-          onClick={()=>{update(value);setCollapsed(true)}}><ChevronDown size={18}/></button>
+          onClick={()=>{update(value);setCollapsed(true)}}><ChevronDown size={16}/></button>
       </div>
     </div>
     <input type="file" ref={input} accept="image/*" hidden onChange={e=>{
@@ -115,7 +115,7 @@ export function MealComposer({value,update,send,stop,progress,disabled,error,man
             e.target.style.height=e.target.scrollHeight+'px'
           }}/>
         <button type="button" className="compose-send" aria-label="发送" disabled={!ready || disabled}
-          onClick={()=>{setFailure('');send()}}><ArrowUp size={24} strokeWidth={2.3}/></button>
+          onClick={()=>{setFailure('');send()}}><ArrowUp size={19} strokeWidth={2.3}/></button>
       </>}
     </div>
     {panel && <Options close={()=>setPanel(undefined)} pick={panel==='source' ? pick : undefined} choice={choice}/>}

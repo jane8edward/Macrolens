@@ -160,6 +160,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
   const [billing,setBilling] = useState({calls:review?.calls ?? 0, cost:review?.cost})
   const [corrected,setCorrected] = useState(false)
   const pending = rows.filter(renamed).length
+  const hasEstimate = rows.some(r => !!r.estimate)
   const paid = review?.model === flagship
   const scanning = !!progress
   const working = scanning || preparing || estimating !== null
@@ -375,14 +376,15 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
           disabled={working || busy || discard} onChange={e=>{setRecordDay(e.target.value);setError('')}}/> : <span>{prettyDate(day)}</span>}
       </div>
       <div className="editor-body" inert={scanning || busy || discard}>
-        {(image || review) && <div className="review-info">
+        {(existing ? !!image : !!(image || review)) && <div className="review-info">
           {image && <button type="button" className="review-photo-btn" aria-label="查看大图" onClick={()=>setZoomPhoto(true)}>
             <img src={image} alt="本餐照片"/>
           </button>}
           <div>
-            <b>{review?.demo ? '示例数据，不会保存' : review ? '营养数据为 AI 估算，仅供参考' : '本餐将附上这张照片'}</b>
+            <b>{review?.demo ? '示例数据，不会保存' : review ? '营养数据为 AI 估算，仅供参考' : existing ? '本餐附带照片' : '本餐将附上这张照片'}</b>
             <p>{pending && !review?.demo ? '只想简化名称？直接保存即可。换了食材，建议重新估算。' :
-              note || (review ? '请核对名称和重量，修改克数会自动换算。' : '请根据实际份量填写营养值。')}</p>
+              existing ? (hasEstimate ? '改克数自动换算 · 认错食物可直接改名' : '改重量会按原比例换算，也可直接修改营养值。') :
+              note || (review ? '改克数自动换算 · 认错食物可直接改名' : '请根据实际份量填写营养值。')}</p>
           </div>
         </div>}
         {initialReview && !initialReview.demo && manualRows.some(started) &&
@@ -405,13 +407,15 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
         </>}
         {composing && message.reference && <p className="draft-note break-all">手动填写参考（不会保存） · {message.reference}</p>}
         {manualOpen && <>
+        {hasEstimate && !(existing && image) && !(!existing && review && !note && !pending) &&
+          <p className="cards-hint">改克数自动换算 · 认错食物可直接改名</p>}
         {rows.map((row, index) => {
           const value = results[index]
           const dirty = renamed(row)
           const rowEstimating = estimating === index
           return <fieldset key={index} className={'panel food-card' + (dirty ? ' needs-estimate' : '')}>
             <div className="flex items-center justify-between mb-4">
-              <h2>食物 {index+1}{row.estimate && <small className="confidence">{dirty ? '名称已修改' : '可信度'+row.estimate.confidence}</small>}</h2>
+              <h2>食物 {index+1}{row.estimate && (dirty ? <small className="confidence">名称已修改</small> : !existing && <small className="confidence">可信度{row.estimate.confidence}</small>)}</h2>
               {(rows.length > 1 || row.estimate) && <button type="button" className="remove" disabled={working} aria-label={'删除食物 ' + (index+1)}
                 onClick={() => {
                   setRows(rows.length === 1 ? [{...blank(),basis}] : rows.filter((_,i) => i !== index))
@@ -448,7 +452,6 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
                 <div>{macros.map(([key,label]) => <span key={key}>{label}<b>{fmt(value[key])} g</b></span>)}
                   <span>热量<b>{fmt(value.kcal)} kcal</b></span>
                 </div>
-                <p>改克数自动换算 · 认错食物可直接改名</p>
               </>}
             </div> : <>
             <div className="grid grid-cols-3 gap-3 mt-3">
