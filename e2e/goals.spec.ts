@@ -144,6 +144,7 @@ test('真实下载 JSON、损坏文件、取消、带缩略图恢复、跳过重
   await click(page,'手动录入')
   const fields=page.locator('fieldset').getByRole('textbox')
   for(const [i,v] of ['豆腐','100','10','3','9'].entries())await fields.nth(i).fill(v)
+  await click(page,'确认添加')
   await click(page,'保存这一餐')
   await click(page,'编辑午餐')
   const thumb=page.locator('.saved-item img')

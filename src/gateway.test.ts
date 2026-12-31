@@ -74,6 +74,12 @@ it('在隔离的 Vite 服务上设置、转发、移除测试密钥，拒绝跨�
     expect(typeof mealReq.messages[0].content).toBe('string')
     expect(mealReq.messages[0].content).toContain(description.hint)
     expect(mealReq.messages[0].content).not.toContain('image_url')
+    expect(await (await call('label',paid)).json()).toEqual({error:'invalid'})
+    expect(await (await call('label',{...paid,image:'',hint:'',paid:true})).json()).toEqual({error:'invalid'})
+    await call('label',{image:paid.image,model:paid.model,paid:true})
+    const labelRequest=JSON.parse(String(upstream.mock.calls[5][1].body))
+    expect(labelRequest.messages[0].content[0].image_url.url).toBe(paid.image)
+    expect(labelRequest.messages[0].content[1].text).toContain('营养成分表')
     expect(await (await call('key',{key:''})).json()).toEqual({ready:false})
     expect(await (await call('status',{})).json()).toEqual({ready:false})
   } finally {

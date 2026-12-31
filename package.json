@@ -1,6 +1,6 @@
 {
   "name": "meal-diary",
-  "version": "0.7.3",
+  "version": "0.9.0",
   "type": "module",
   "private": true,
   "scripts": {

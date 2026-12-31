@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { blank, parseFood, renamed, type Draft, type Food } from './nutrition'
-import { applyCorrections, buildCorrections, displayedWeight, parseKeepingNutrition } from './corrections'
+import { blank, recentDraft, parseFood, renamed, type Draft, type Food } from './nutrition'
+import { applyNameEstimate, applyCorrections, buildCorrections, userWeight, parseKeepingNutrition } from './corrections'
 import { validCorrections } from './visionConfig'
 
 const wrong:Food = {name:'炖鸡肉',grams:150,protein:40,carbs:2,fat:10,kcal:258,source:'ai'}
@@ -30,7 +30,7 @@ describe('改名后直接保存',()=>{
 
 describe('按纠正后的菜名估算',()=>{
   it('未编辑克数时抛弃错误食材的份量，只保留其他识别项的名字作参考',()=>{
-    expect(displayedWeight(renamedTofu)).toBe('')
+    expect(userWeight(renamedTofu)).toBe('')
     expect(buildCorrections([renamedTofu,manual,rice])).toEqual([
       {name:'煎豆腐',reestimate:true}, {name:'米饭',reestimate:false},
     ])
@@ -64,5 +64,22 @@ describe('按纠正后的菜名估算',()=>{
     expect(validCorrections(buildCorrections([rice]))).toBe(false)
     expect(validCorrections([{name:'煎豆腐',reestimate:true,grams:-1}])).toBe(false)
     expect(validCorrections([null])).toBe(false)
+  })
+})
+
+describe('编辑单项后按名称估计含量',()=>{
+  it('按弹窗重量和每百克单位显示新值，丢弃旧修改并结束本次改名',()=>{
+    const row=applyNameEstimate({...renamedTofu,basis:'100g',weightEdited:true,edits:{protein:'42'}},tofu)
+    expect(row).toMatchObject({name:'煎豆腐',basis:'100g',grams:'150',protein:'10',fat:'9',weightEdited:true})
+    expect(renamed(row)).toBe(false)
+    expect(parseFood(row)).toMatchObject({name:'煎豆腐',source:'ai',grams:150,protein:15,carbs:4.5,fat:13.5,kcal:199.5})
+    expect(renamedTofu.estimate).toBe(wrong)
+  })
+  it('空重量采用估计份量，最近吃过仍是独立草稿',()=>{
+    const recent={...recentDraft(wrong),name:'煎豆腐',grams:''}
+    const row=applyNameEstimate(recent,tofu)
+    expect(row.recent?.name).toBe('煎豆腐')
+    expect(parseFood(row)).toMatchObject({grams:100,source:'manual',protein:10,kcal:133})
+    expect(recent.recent?.name).toBe('炖鸡肉')
   })
 })

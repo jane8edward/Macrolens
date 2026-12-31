@@ -3,15 +3,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useBackHandler } from './backNav'
 import { db } from './db'
 import { saveBackup } from './backupFile'
-import { exportBackup, newRecords, parseBackup, restoreBackup, type Backup } from './backup'
+import { exportBackup, newFoods, newRecords, parseBackup, restoreBackup, type Backup } from './backup'
 import { dateKey } from './nutrition'
 import { fields, labels, modes, units } from './goals'
 
-type Preview={data:Backup; count:number}
+type Preview={data:Backup; count:number; foods:number}
 
 function ImportPreview({preview,close,done}:{preview:Preview;close:()=>void;done:(message:string)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null)
-  const {data,count}=preview
+  const {data,count,foods}=preview
   const [include,setInclude]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -26,7 +26,8 @@ function ImportPreview({preview,close,done}:{preview:Preview;close:()=>void;done
     setBusy(true)
     try {
       const added=await restoreBackup(db,data,include)
-      done('已导入 '+added+' 条，跳过 '+(data.meals.length-added)+' 条。'+(include?'已恢复体重和目标。':'本机目标保持不变。'))
+      done('已导入 '+added.meals+' 条，跳过 '+(data.meals.length-added.meals)+' 条。'+
+        (data.library.length?'我的食物新增 '+added.foods+' 种。':'')+(include?'已恢复体重和目标。':'本机目标保持不变。'))
     } catch {
       setError('导入失败，本机数据没有改变。请检查剩余存储空间。')
       setBusy(false)
@@ -40,6 +41,7 @@ function ImportPreview({preview,close,done}:{preview:Preview;close:()=>void;done
       <div className="import-info">
         <b>将新增 {count} 条，跳过 {data.meals.length-count} 条</b>
         <p>相同编号保留本机记录，不会覆盖或重复添加。</p>
+        {!!data.library.length && <p>我的食物将新增 {foods} 种，跳过 {data.library.length-foods} 种。同名或同编号保留本机版本。</p>}
       </div>
       <label><input type="checkbox" checked={include} disabled={busy} onChange={e=>setInclude(e.target.checked)}/>
         同时恢复体重和两套目标</label>
@@ -48,7 +50,7 @@ function ImportPreview({preview,close,done}:{preview:Preview;close:()=>void;done
       {error && <p role="alert">{error}</p>}
       <div className="action-row">
         <button className="secondary" disabled={busy} onClick={close}>取消</button>
-        <button className="primary" disabled={busy || (!count&&!include)} onClick={confirm}>确认导入</button>
+        <button className="primary" disabled={busy || (!count&&!foods&&!include)} onClick={confirm}>确认导入</button>
       </div>
     </div>
   </dialog>
@@ -82,14 +84,14 @@ export function BackupPanel() {
         await img.decode()
         if(Math.max(img.naturalWidth,img.naturalHeight)>512)throw Error()
       }
-      setPreview({data,count:(await newRecords(db,data)).length})
+      setPreview({data,foods:(await newFoods(db,data)).length,count:(await newRecords(db,data)).length})
     } catch {setError('无法读取备份。请选择完整的饮食备份 JSON 文件，本机数据没有改变。')}
     finally {setBusy(false)}
   }
   return <section className="panel backup-panel">
     <h2>本地备份</h2>
     <strong>共 {count ?? '…'} 条饮食记录</strong>
-    <p>JSON 包含记录、缩略图、体重和两套目标，不含密钥。文件未加密，请妥善保管。换设备或清除网站数据前请先导出。</p>
+    <p>JSON 包含饮食记录、缩略图、我的食物、体重和两套目标，不含密钥。文件未加密，请妥善保管。换设备或清除网站数据前请先导出。</p>
     <div className="action-row">
       <button className="secondary" disabled={busy} onClick={download}>导出备份</button>
       <button className="secondary" disabled={busy} onClick={()=>file.current?.click()}>导入备份</button>

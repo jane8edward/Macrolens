@@ -1,18 +1,52 @@
 import Dexie, { type Table } from 'dexie'
 import { emptyGoals, type Goals } from './goals'
-import { sum, type Food, type Meal, type MealType } from './nutrition'
+import { foodKey, quantify, sum, type Food, type Meal, type MealType } from './nutrition'
 
 export class StaleMeal extends Error {
   constructor() { super('这条记录已在其他页面更改或删除，请返回后重新打开。') }
 }
 
+export type LibraryItem = {
+  id:string; key:string; updatedAt:number; revision:number; food:Food
+}
+
+export class LibraryError extends Error {}
+
 export class Diary extends Dexie {
+  library!: Table<LibraryItem,string>
   meals!: Table<Meal, string>
   settings!: Table<Goals, string>
   constructor(name = 'meal-diary') {
     super(name)
     this.version(1).stores({meals: 'id, date, createdAt'})
     this.version(2).stores({settings:''})
+    this.version(3).stores({library:'id,&key,updatedAt'})
+  }
+  private async checkItem(item:LibraryItem) {
+    const current=await this.library.get(item.id)
+    if(!current || current.revision!==item.revision)
+      throw new LibraryError('这项食物已被修改或删除，请重新打开。')
+  }
+  saveFood(value:Food, previous?:LibraryItem) {
+    return this.transaction('rw',this.library,async()=>{
+      if(previous) await this.checkItem(previous)
+      const name=value.name.trim()
+      const key=foodKey(name)
+      const other=await this.library.where('key').equals(key).first()
+      if(other && other.id!==previous?.id)
+        throw new LibraryError('我的食物中已有同名食物，请更换名称或在「管理」中修改。')
+      const food:Food={name,grams:value.grams,...(value.unit && {unit:value.unit}),source:'manual',...quantify(value)}
+      const item:LibraryItem={food,key,id:previous?.id ?? crypto.randomUUID(),
+        updatedAt:Date.now(),revision:(previous?.revision ?? 0)+1}
+      await this.library.put(item)
+      return item
+    })
+  }
+  deleteFood(item:LibraryItem) {
+    return this.transaction('rw',this.library,async()=>{
+      await this.checkItem(item)
+      await this.library.delete(item.id)
+    })
   }
   async goals() {
     return (await this.settings.get('goals')) ?? emptyGoals
@@ -28,6 +62,25 @@ export class Diary extends Dexie {
   }
   forDay(date: string) {
     return this.meals.where('date').equals(date).sortBy('createdAt')
+  }
+  async recentFoods(limit=30):Promise<Food[]> {
+    // The date index orders days, but IDs within each day are random. Finish
+    // reading the last day before cutting the list. Never retain photo data.
+    const found = new Map<string,{food:Food; date:string; createdAt:number}>()
+    let day:string | undefined
+    await this.meals.orderBy('date').reverse()
+      .until(meal=>found.size>=limit && meal.date!==day)
+      .each(({date,createdAt,foods})=>{
+        day=date
+        for(const food of foods) {
+          const key=foodKey(food.name)
+          const previous=found.get(key)
+          if (!previous || (previous.date===date && previous.createdAt<createdAt))
+            found.set(key,{food,date,createdAt})
+        }
+      })
+    return [...found.values()].sort((a,b)=>b.date.localeCompare(a.date) || b.createdAt-a.createdAt)
+      .slice(0,limit).map(item=>item.food)
   }
   async monthProtein(month:string) {
     const days = new Map<string,number>()

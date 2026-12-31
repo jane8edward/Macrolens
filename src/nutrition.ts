@@ -1,8 +1,14 @@
+import { adjustPortion, portionInputs, quantify, type Changes } from './portion'
+export { quantify } from './portion'
+
 export const mealTypes = ['早餐', '午餐', '晚餐', '加餐'] as const
 export type MealType = typeof mealTypes[number]
 export type Macros = { protein: number; carbs: number; fat: number }
 export type Nutrition = Macros & { kcal: number }
-export type Food = Nutrition & {
+// Legacy storage calls serving size "grams". With unit:'ml' it is a volume.
+export type Serving = {unit?:'ml'}
+export const unitName = (item:Serving) => item.unit==='ml' ? '毫升' : '克'
+export type Food = Nutrition & Serving & {
   name: string; grams: number; source: 'manual' | 'ai'; confidence?: '高' | '中' | '低'
 }
 export type Meal = {
@@ -36,12 +42,6 @@ export function inferMeal(hour = new Date().getHours()): MealType {
   if (hour >= 17 && hour < 21) return '晚餐'
   return '加餐'
 }
-export function quantify({protein, carbs, fat}: Macros, ratio = 1): Nutrition {
-  return {
-    protein: protein * ratio, carbs: carbs * ratio, fat: fat * ratio,
-    kcal: (protein * 4 + carbs * 4 + fat * 9) * ratio,
-  }
-}
 // Keep unrounded values until display, including when adding multiple portions.
 export function sum(items: Nutrition[]): Nutrition {
   return items.reduce((total, item) => ({
@@ -55,38 +55,55 @@ export function dailyTotal(meals: Meal[], date: string) {
 export function fmt(n: number) {
   return String(Math.round((n + Number.EPSILON) * 10) / 10)
 }
-export type Draft = {
+export type Draft = Serving & {
   name: string; grams: string; protein: string; carbs: string; fat: string
   basis: 'portion' | '100g'
   estimate?: Food
+  recent?: Food
+  libraryId?: string
   weightEdited?: boolean
   original?: Food
+  edits?: Changes
 }
 export function blank(): Draft {
   return {name:'', grams:'', protein:'', carbs:'', fat:'', basis:'portion'}
 }
 
-function manualFields(food:Food, grams:number) {
-  const values = quantify(food, grams / food.grams)
-  const display = (n:number) => String(Number(n.toFixed(6)))
-  return {protein:display(values.protein), carbs:display(values.carbs), fat:display(values.fat)}
+function scale(food:Food, grams:number):Food {
+  if (grams === food.grams) return food
+  return {...food, grams, ...quantify(food, grams / food.grams)}
 }
 
 export function draftFromFood(food:Food):Draft {
-  const draft = {...blank(), name:food.name, grams:String(food.grams)}
-  return food.source === 'ai' ? {...draft, estimate:food}
-    : {...draft, original:food, ...manualFields(food,food.grams)}
+  const draft = {...blank(), ...(food.unit && {unit:food.unit}), name:food.name, grams:String(food.grams), ...portionInputs(food,'portion')}
+  return food.source === 'ai' ? {...draft, estimate:food} : {...draft, original:food}
 }
 
 export function updateDraft(row:Draft, patch:Partial<Draft>):Draft {
   const next = {...row,...patch}
-  if (!row.original) return next
-  if ('protein' in patch || 'carbs' in patch || 'fat' in patch)
-    return {...next,original:undefined}
-  if (next.basis === '100g') return {...next,...manualFields(row.original,100)}
-  if (validGrams(next.grams)) return {...next,...manualFields(row.original,Number(next.grams))}
-  if (patch.basis) return {...next,protein:'',carbs:'',fat:''}
-  return next
+  const source = next.estimate ? 'estimate' : next.recent ? 'recent' : 'original'
+  let base = next[source]
+  if (!base) return next
+
+  // Keep partially typed decimals and empty inputs separate from the unrounded source.
+  for (const key of ['protein','carbs','fat'] as const) {
+    if (key in patch) next.edits = {...next.edits, [key]:next[key]}
+  }
+  if (!('basis' in patch || 'grams' in patch)) return next
+
+  // Take edited amounts at the old weight before scaling. Clearing the weight
+  // temporarily during typing must not erase nutrition edits.
+  if (row.edits && validGrams(row.grams)) {
+    const adjusted=adjustPortion(scale(base,Number(row.grams)),row.basis,row.edits)
+    if (typeof adjusted !== 'string') {
+      base=adjusted
+      next[source]=adjusted
+      delete next.edits
+    } else if ('basis' in patch) return row
+  }
+  if (!validGrams(next.grams)) return next
+  const fields=portionInputs(scale(base,Number(next.grams)),next.basis)
+  return {...next,...fields,...next.edits}
 }
 
 export function renamed(d: Draft) {
@@ -104,11 +121,12 @@ export function parseFood(d: Draft): Food | string {
   const decimal = /^(?:\d+(?:\.\d+)?|\.\d+)$/
   const grams = Number(d.grams)
   if (!validGrams(d.grams))
-    return '请填写 0.1 到 10000 之间的食物克数'
-  const original = d.estimate ?? d.original
+    return d.unit ? '请填写 0.1 到 10000 之间的毫升数' : '请填写 0.1 到 10000 之间的食物克数'
+  const original = d.estimate ?? d.recent ?? d.original
   if (original) {
-    if (original.name === name && grams === original.grams) return original
-    return {...original, name, grams, ...quantify(original, grams / original.grams)}
+    const food=scale(original,grams)
+    const item=food.name===name ? food : {...food,name}
+    return adjustPortion(item, d.basis, d.edits ?? {})
   }
   if (![d.protein, d.carbs, d.fat].every(v => decimal.test(v)))
     return '请填全三项营养值，没有的填 0，不能填负数'
@@ -116,5 +134,17 @@ export function parseFood(d: Draft): Food | string {
   const base = d.basis === '100g' ? 100 : grams
   if (protein + carbs + fat > base + 1e-8)
     return '三项营养素合计不能超过 ' + base + ' 克，请检查份量'
-  return {name, grams, source:'manual', ...quantify({protein, carbs, fat}, grams / base)}
+  return {name, grams, ...(d.unit && {unit:d.unit}), source:'manual', ...quantify({protein, carbs, fat}, grams / base)}
+}
+
+export function foodKey(name:string) {
+  return name.normalize('NFKC').toLowerCase().replace(/\s+/g,'')
+}
+
+// Use the last serving as an independent, locally chosen portion, without the
+// old meal's photo, model context or confidence.
+export function recentDraft(food:Food):Draft {
+  const {name,grams} = food
+  const unit=food.unit ? {unit:food.unit} : {}
+  return {...blank(), ...unit, ...portionInputs(food,'portion'), name, grams:String(grams), recent:{name,grams,...unit,source:'manual',...quantify(food)}}
 }

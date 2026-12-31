@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {estimateByName, hasKey, recognize, setKey} from './aiProvider'
+import {scanLabel, estimateByName, hasKey, recognize, setKey} from './aiProvider'
 import {vision} from './visionConfig'
 import {fromPhone} from './photo'
 import {saveBackup} from './backupFile'
@@ -52,6 +52,12 @@ it('模拟原生调用，携带本地密钥、压缩图片和 60 秒超时',asyn
     data:{model:'glm-4-air-250414'},
   })
   expect(typeof mock.post.mock.calls[1][0].data.messages[0].content).toBe('string')
+  const label=JSON.stringify({name:'牛奶',amount:100,unit:'ml',protein:3.2,carbs:5,fat:3.6})
+  mock.post.mockResolvedValueOnce({status:200,data:{choices:[{message:{content:label}}]}})
+  expect(await scanLabel('label-photo','glm-4.6v-flash',false,new AbortController().signal,vi.fn())).toMatchObject({unit:'ml',grams:100})
+  const input=mock.post.mock.calls[2][0].data.messages[0].content
+  expect(input[0].image_url.url).toBe('label-photo')
+  expect(input[1].text).toContain('营养成分表')
   await setKey('')
   expect(mock.storage.remove).toHaveBeenCalledOnce()
 })

@@ -2,7 +2,7 @@ import type { Plugin } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
-import { keyValid, visionReply, vision, visionBody, textEstimateBody, supportedModel, flagship, freeModel, validCorrections, validTextFood } from '../src/visionConfig'
+import { keyValid, visionReply, vision, visionBody, labelBody, textEstimateBody, supportedModel, flagship, freeModel, validCorrections, validTextFood } from '../src/visionConfig'
 
 async function readLocal(file: string) {
   try {
@@ -15,7 +15,7 @@ async function readLocal(file: string) {
 
 // Only local same-origin requests can update the development credential.
 // The browser may select an approved model but cannot supply the endpoint or headers.
-type VisionInput = {key?:unknown; image?:unknown; model?:unknown; paid?:unknown; hint?:unknown; corrections?:unknown; name?:unknown; grams?:unknown}
+type VisionInput = {key?:unknown; image?:unknown; model?:unknown; paid?:unknown; hint?:unknown; corrections?:unknown; name?:unknown; grams?:unknown;unit?:unknown}
 export async function handleVision(root: string, path: string, data: VisionInput, signal: AbortSignal, config = vision) {
   const file = join(root, '.env.local')
   const env = await readLocal(file)
@@ -30,7 +30,7 @@ export async function handleVision(root: string, path: string, data: VisionInput
   }
   if (path === '/estimate') {
     if (!keyValid(key)) return {error:'missing'}
-    const food = {name:data.name, grams:data.grams}
+    const food = {name:data.name, grams:data.grams,unit:data.unit}
     if (!validTextFood(food)) return {error:'invalid'}
     const response = await fetch(config.endpoint, {
       method:'POST', redirect:'error', signal,
@@ -39,7 +39,8 @@ export async function handleVision(root: string, path: string, data: VisionInput
     })
     return visionReply(response.status, await response.json().catch(() => null))
   }
-  if (path !== '/recognize') return {error:'invalid'}
+  const label=path==='/label'
+  if (!label && path !== '/recognize') return {error:'invalid'}
   if (!keyValid(key)) return {error:'missing'}
   // Old browser sessions never implicitly upgrade to a billed request.
   const model = data.model ?? freeModel
@@ -49,12 +50,13 @@ export async function handleVision(root: string, path: string, data: VisionInput
   if (!supportedModel(model) || (model === flagship && data.paid !== true) ||
     typeof hint !== 'string' || hint.length > 500) return {error:'invalid'}
   const image = data.image
+  if (label && (!image || corrections || hint)) return {error:'invalid'}
   if (image === '' && !hint.trim() && !corrections) return {error:'invalid'}
   if (image !== '' && (typeof image !== 'string' || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image))) return {error:'image'}
   const response = await fetch(config.endpoint, {
     method:'POST', redirect:'error', signal,
     headers: {Authorization: 'Bearer ' + key, 'Content-Type':'application/json'},
-    body: JSON.stringify(visionBody(image, {...config, model}, hint, corrections)),
+    body: JSON.stringify(label ? labelBody(image,{...config,model}) : visionBody(image, {...config, model}, hint, corrections)),
   })
   return visionReply(response.status, await response.json().catch(() => null))
 }

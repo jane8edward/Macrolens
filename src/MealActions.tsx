@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, ConciergeBell, X } from 'lucide-react'
 import { useBackHandler } from './backNav'
 import { db, StaleMeal } from './db'
-import { fmt, inferMeal, mealTypes, prettyDate, type Meal, type MealType } from './nutrition'
+import { fmt, inferMeal, mealTypes, prettyDate, sum, type Meal, type MealType } from './nutrition'
 
 import { EmptyDiary, MealIcon } from './MealIcons'
 
 type Action = 'move'|'delete'
 export type Choice = {entry:Meal; action:Action}
 type Done = (message:string, deleted?:Meal)=>void
-const names = (entry:Meal) => entry.foods.map(f=>f.name + ' ' + fmt(f.grams) + 'g').join('、')
+const names = (entry:Meal) => entry.foods.map(f=>f.name + ' ' + fmt(f.grams) + (f.unit ?? 'g')).join('、')
 
 export function ActionSheet({entry,action,cancel,done}: Choice & {cancel:()=>void; done:Done}) {
   const modal = useRef<HTMLDialogElement>(null)
@@ -87,17 +87,22 @@ export function MealList({meals,onOpen}:MealOpener & {meals:Meal[]}) {
     {mealTypes.map(type=>{
       const entries=meals.filter(m=>m.type===type)
       if (!entries.length) return null
+      const totals=sum(entries.map(entry=>entry.totals))
       return <article className="meal" key={type} aria-label={type}>
-        <button className="meal-row" onClick={()=>onOpen(type)} aria-label={'编辑'+type}>
+        <button className="meal-row" onClick={()=>onOpen(type)} aria-label={'编辑'+type} aria-describedby={'totals-'+type}>
           <span className="meal-badge"><MealIcon type={type}/></span>
           <b>{type}</b>
+          <span className="meal-totals" id={'totals-'+type}>
+            <span>碳水 <strong>{fmt(totals.carbs)}g</strong></span>
+            <span>蛋白质 <strong>{fmt(totals.protein)}g</strong></span>
+            <span>脂肪 <strong>{fmt(totals.fat)}g</strong></span>
+          </span>
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true"/>
         </button>
         {entries.map(entry=><div className="meal-record" key={entry.id}>
           {entry.foods.map((food,index)=><details key={index}>
             <summary>
-              <span className="food-label">{food.name} <span>{fmt(food.grams)} 克</span></span>
-              <span className="food-energy">{fmt(food.kcal)} 千卡</span>
+              <span className="food-label">{food.name} <span>{fmt(food.grams)} {food.unit ? '毫升' : '克'}</span></span>
             </summary>
             <p className="detail">蛋白质 {fmt(food.protein)}g　碳水 {fmt(food.carbs)}g　脂肪 {fmt(food.fat)}g</p>
           </details>)}

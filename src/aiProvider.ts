@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
-import { keyValid, textEstimateModel, visionReply, vision, visionBody, textEstimateBody, flagship, freeModel, estimatedCost, type Model, type Usage, type CorrectionItem } from './visionConfig'
+import { keyValid, textEstimateModel, visionReply, vision, visionBody, labelBody, textEstimateBody, flagship, freeModel, estimatedCost, type Model, type Usage, type CorrectionItem } from './visionConfig'
 import { quantify, type Food } from './nutrition'
 
 const grams = z.number().min(0).max(10000)
@@ -93,7 +93,7 @@ export async function setKey(input:string) {
 }
 
 type Options = {model:Model; hint:string; paid:boolean; corrections?:CorrectionItem[]}
-async function request(image:string, signal:AbortSignal, options:Options) {
+async function request(image:string, signal:AbortSignal, options:Options, label=false) {
   if (options.model === flagship && !options.paid) throw new UserError('请先确认付费识别。')
   let response: Reply
   if (native) {
@@ -101,13 +101,13 @@ async function request(image:string, signal:AbortSignal, options:Options) {
     if (!keyValid(value)) throw new UserError(messages.missing)
     signal.throwIfAborted()
     const res = await CapacitorHttp.post({
-      url:vision.endpoint, data:visionBody(image,{...vision,model:options.model},options.hint,options.corrections), connectTimeout:vision.timeout,
+      url:vision.endpoint, data:label ? labelBody(image,{...vision,model:options.model}) : visionBody(image,{...vision,model:options.model},options.hint,options.corrections), connectTimeout:vision.timeout,
       readTimeout:vision.timeout, disableRedirects:true,
       headers:{Authorization:'Bearer ' + value,'Content-Type':'application/json'},
     })
     response = visionReply(res.status,res.data)
   } else {
-    response = await local('recognize', {image,...options}, signal)
+    response = await local(label ? 'label' : 'recognize', {image,...options}, signal)
   }
   const {status,code,content} = response
   if ((status !== undefined && status !== 200) || code) throw new UserError(apiError(status ?? 200,code))
@@ -163,27 +163,54 @@ export async function recognize(image:string, signal:AbortSignal, retry:()=>void
   throw new UserError(messages.invalid)
 }
 
-async function requestEstimate(name:string, grams:number | undefined, signal:AbortSignal) {
+const labelSchema=z.object({
+  name:z.string().trim().max(40).default(''),amount:grams.min(0.1),unit:z.enum(['g','ml']),
+  protein:grams,carbs:grams,fat:grams,
+}).refine(f=>f.protein+f.carbs+f.fat<=f.amount+1e-8)
+
+export function parseLabel(raw:string):Food|null {
+  const parsed=JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))
+  if(parsed===null) return null
+  const label=labelSchema.parse(parsed)
+  return {name:label.name,grams:label.amount,...(label.unit==='ml' && {unit:'ml'}),source:'manual',...quantify(label)}
+}
+
+export async function scanLabel(image:string,model:Model,paid:boolean,signal:AbortSignal,retry:()=>void) {
+  if(!image) throw new UserError(messages.image)
+  for(let pass=0;pass<2;pass++) {
+    signal.throwIfAborted()
+    const {content}=await timed(signal,s=>request(image,s,{model,hint:'',paid},true))
+    let result
+    try { result=parseLabel(content) } catch {
+      if(!pass) {retry();continue}
+    }
+    if(result) return result
+    break
+  }
+  throw new UserError('没能读清完整的营养成分表，请拍清表头和三项营养值，或手动填写。')
+}
+
+async function requestEstimate(name:string, grams:number | undefined, signal:AbortSignal, unit?:'ml') {
   let response: Reply
   if (native) {
     const {value} = await Preferences.get(storage)
     if (!keyValid(value)) throw new UserError(messages.missing)
     signal.throwIfAborted()
     const res = await CapacitorHttp.post({
-      url:vision.endpoint, data:textEstimateBody({name,grams}), connectTimeout:vision.timeout,
+      url:vision.endpoint, data:textEstimateBody({name,grams,unit}), connectTimeout:vision.timeout,
       readTimeout:vision.timeout, disableRedirects:true,
       headers:{Authorization:'Bearer ' + value,'Content-Type':'application/json'},
     })
     response = visionReply(res.status,res.data)
   } else {
-    response = await local('estimate', grams === undefined ? {name} : {name,grams}, signal)
+    response = await local('estimate', {name,grams,unit}, signal)
   }
   const {status,code,content} = response
   if ((status !== undefined && status !== 200) || code) throw new UserError(apiError(status ?? 200,code))
   return content || ''
 }
 
-export async function estimateByName(name:string, grams:number | undefined, signal:AbortSignal, retry:()=>void) {
+export async function estimateByName(name:string, grams:number | undefined, signal:AbortSignal, retry:()=>void, unit?:'ml') {
   const trimmed = name.trim()
   if (!trimmed || trimmed.length > 40) throw new UserError('请先填写 40 字以内的食物名称。')
   if (grams !== undefined && (!Number.isFinite(grams) || grams < 0.1 || grams > 10000)) {
@@ -191,7 +218,7 @@ export async function estimateByName(name:string, grams:number | undefined, sign
   }
   for (let pass=0; pass<2; pass++) {
     signal.throwIfAborted()
-    const content = await timed(signal, s => requestEstimate(trimmed,grams,s))
+    const content = await timed(signal, s => requestEstimate(trimmed,grams,s,unit))
     let result
     try {
       result = parseResult(content)
@@ -204,7 +231,7 @@ export async function estimateByName(name:string, grams:number | undefined, sign
     const targetGrams = grams ?? base.grams
     const scaled = grams !== undefined && Math.abs(base.grams - grams) > 1e-6
       ? quantify(base, grams / base.grams) : quantify(base)
-    const food:Food = {name:trimmed, grams:targetGrams, source:'manual', ...scaled}
+    const food:Food = {name:trimmed, grams:targetGrams, ...(unit && {unit}), source:'manual', ...scaled}
     return {food, note:result.note, model:textEstimateModel}
   }
   throw new UserError(messages.invalid)
