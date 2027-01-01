@@ -1,19 +1,18 @@
 .food-tabs { display:flex; gap:22px; align-items:center; margin-bottom:9px }
-.food-tabs button { color:#666; min-height:38px; padding:0; font-size:14px; position:relative }
+.food-tabs button { color:#666; min-height:38px; padding:0; font-size:13.5px; position:relative }
 .food-tabs button[aria-pressed=true] { color:#181818; font-weight:650 }
 .food-tabs button[aria-pressed=true]::after {
   content:""; position:absolute; height:2.5px; background:#202020; bottom:0;
   border-radius:3px; left:0; right:0;
 }
 .food-tabs button:not([aria-pressed]) { margin-left:auto; color:#444; font-size:13px; padding:0 4px 0 12px }
-.recent-list .library-add { color:#151515; font-size:13.5px; font-weight:600; background:white }
+.recent-list .library-add { color:#151515; font-size:13px; font-weight:550; min-height:46px }
 .library-add .recent-mark { background:#222; color:white }
-.library-add:only-of-type { grid-column:1/-1; justify-content:center }
 .library-manager { border-radius:14px; padding-inline:12px; background:white }
 .library-row { display:flex; align-items:center; gap:4px; padding:10px 0 }
 .library-row + .library-row { border-top:1px solid #ececec }
-.library-row div { flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere }
-.library-row small { display:block; color:#777; margin-top:2px; font-size:12px }
+.library-row div { flex:1; min-width:0; font-size:13px; overflow-wrap:anywhere }
+.library-row small { display:block; color:#777; margin-top:2px; font-size:11px }
 .library-row button { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:#f6f6f6 }
 .library-row button:last-child { color:#955c58 }
 .favorite-food { display:flex; gap:8px; align-items:center; font-size:13px; color:#333; margin:-6px 0 12px; min-height:36px }
@@ -25,7 +24,7 @@
 .library-unit button[aria-pressed=true] { background:#242424; color:white }
 .label-tools { margin:0 0 14px }
 .scan-label { display:flex; align-items:center; gap:8px; justify-content:center; width:100%; min-height:44px;
-  border:1px dashed #bfbfbf; color:#333; border-radius:12px; font-size:14px; background:#fafafa }
+  border:1px dashed #bfbfbf; color:#333; border-radius:12px; font-size:13px; background:#fafafa }
 .label-reader img, .label-tools img { width:100%; max-height:35dvh; object-fit:contain; background:#f6f6f6; border-radius:14px }
 .label-tools summary { font-size:13px; padding:10px 2px 0; color:#333 }
 .label-tools details[open] summary { margin-bottom:8px }

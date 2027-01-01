@@ -77,7 +77,7 @@ type MealOpener = {onOpen:(type:MealType)=>void}
 
 export function MealDock({onOpen}:MealOpener) {
   return <div className="meal-dock">
-    <button type="button" onClick={()=>onOpen(inferMeal())}><ConciergeBell size={20} aria-hidden="true"/>记饮食</button>
+    <button type="button" onClick={()=>onOpen(inferMeal())}><ConciergeBell size={17} aria-hidden="true"/>记饮食</button>
   </div>
 }
 

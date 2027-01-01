@@ -82,11 +82,11 @@ function RecordedMeals({meal,items,edit,choose,disabled}:{
             <b>{item.foods.map(food=>food.name).join('、')}</b>
             <small><span>蛋白质 {fmt(item.totals.protein)} g</span><span>{fmt(item.totals.kcal)} 千卡</span></small>
           </span>
-          <span className="edit-action">编辑</span>
         </button>
+        <button className="edit-action" type="button" disabled={disabled} onClick={()=>edit(item)}>编辑</button>
         <button type="button" className="move-btn" disabled={disabled} onClick={()=>choose({entry:item,action:'move'})}>换餐次</button>
         <button type="button" className="delete-record" aria-label="删除记录" disabled={disabled} onClick={()=>choose({entry:item,action:'delete'})}>
-          <Trash2 size={17}/>
+          删除
         </button>
       </div>)}
     </div>
@@ -359,6 +359,8 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
           </div>
         </>}
         {resumed && <p role="status" className="draft-note">修改已保存，可以继续填写新记录。</p>}
+        {composing && !available.length && !manualOpen &&
+          <p className="empty-meal" aria-live="polite">{meal}暂无记录</p>}
         {available.length > 0 && <>
           <RecordedMeals meal={meal} items={available} disabled={working} edit={record=>edit(record,{type:meal,rows,thumbnail,source:photoSource})} choose={setChoice}/>
           {manualOpen && <h2>新增记录</h2>}
@@ -446,7 +448,7 @@ function EntryForm({type, day, basis, cancel, saved, review:initialReview, thumb
   </dialog>
   {editor && <NutritionEditor initial={editor.initial} adding={editor.index===rows.length} samples={review?.demo ? [...review.foods,sampleTofu] : undefined}
     close={()=>setEditor(undefined)} apply={(row,starred)=>{
-      if(starred) notify('已存入我的食物')
+      if(starred) notify('已存入自定义食物')
       if(editor.fromMessage) transferMessage(!!editor.initial.name)
       putFood(editor.index,row)
       setEditor(undefined)

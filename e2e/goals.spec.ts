@@ -78,6 +78,15 @@ test('体重推荐、进度、达标标色、减脂模式切换和记录共享',
   await expect(page.locator('.intake')).toHaveText('1566')
   await expect(page.getByRole('progressbar')).toHaveCount(4)
   await expect(page.locator('.metrics b')).toHaveText(['189','85.5','52'])
+  const bars=await page.locator('.macro .meter').evaluateAll(els=>els.map(el=>{
+    const width=el.getBoundingClientRect().width
+    return [width/el.parentElement!.getBoundingClientRect().width,el.firstElementChild!.getBoundingClientRect().width/width]
+  }))
+  expect(bars).toHaveLength(3)
+  for(const [i,[track,fill]] of bars.entries()){
+    expect(track).toBeCloseTo(.75,2)
+    expect(fill).toBeCloseTo([189/330,85.5/126,52/75][i],2)
+  }
   await shot(page,'gain')
   await click(page,'日历')
   await expect(page.getByText('本月已记录 21 天')).toBeVisible()

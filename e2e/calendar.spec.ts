@@ -259,7 +259,7 @@ test('午餐编辑页修改并精简多个名称，离线保存后原照片和�
   await expect(button(page,'识别食物照片')).toBeVisible()
   await expect(button(page,'删除记录')).toBeVisible()
   await expect(page.locator('.recent-foods')).toContainText('保存后才计入午餐')
-  await expect(button(page,'添加米饭（熟）')).toContainText('上次 120 克')
+  await expect(button(page,'添加米饭（熟）')).toContainText('120 克')
   await shot(page,'meal-entry')
   await page.locator('.saved-items .edit-record').click()
   await expect(page.locator('.review-info')).not.toContainText(lunch.note)
@@ -458,7 +458,7 @@ test('餐次标题分别合计当天营养，食物行仅展示名称与重量',
   expect(await page.locator('.meal-row').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth))).toBe(true)
 })
 
-test('最近吃过按饮食日期去重，跨餐次多选并换算，保存不影响历史',async({page})=>{
+test('最近添加按饮食日期去重，跨餐次多选并换算，保存不影响历史',async({page})=>{
   await seed(page,[
     meal('new','2026-12-29','午餐',[
       food('米饭',120,3.1,31.2,0.4),food('香菇蒸鸡',90,16.2,1.8,12),
@@ -468,12 +468,23 @@ test('最近吃过按饮食日期去重，跨餐次多选并换算，保存不�
   ])
   await click(page,'记饮食')
   await click(page,'午餐')
-  const recent=page.getByRole('region',{name:'最近吃过'})
+  const recent=page.getByRole('region',{name:'最近添加'})
   await expect(recent.locator('.recent-name')).toHaveText(['米饭','香菇蒸鸡','板栗烧肉','煎豆腐','牛奶'])
   await expect(button(page,'添加米饭')).toContainText('120 克')
   await expect(page.locator('.recorded-meals')).toHaveCount(0)
+  const empty=page.locator('.empty-meal')
+  await expect(empty).toHaveText('午餐暂无记录')
+  await expect(recent).toHaveCSS('border-top-width','1px')
+  await expect(button(page,'查看全部')).toBeInViewport({ratio:1})
+  await click(page,'自定义')
+  await expect(empty).toBeVisible()
+  await expect(page.getByRole('region',{name:'自定义'})).toHaveCSS('border-top-style','solid')
+  await click(page,'早餐')
+  await expect(empty).toHaveText('早餐暂无记录')
+  await click(page,'午餐')
+  await click(page,'最近添加')
   await expect(recent).toContainText('保存后才计入午餐')
-  await expect(button(page,'添加米饭')).toContainText('上次 120 克')
+  await expect(button(page,'添加米饭').locator('.recent-weight')).toHaveText('120 克')
   await shot(page,'recent')
   await click(page,'查看全部')
   const search=page.getByRole('searchbox')
@@ -482,7 +493,9 @@ test('最近吃过按饮食日期去重，跨餐次多选并换算，保存不�
   await search.fill('卤蛋')
   await click(page,'添加卤蛋')
   await expect(page.locator('.summary-name dd')).toHaveText('卤蛋')
+  await expect(empty).toHaveCount(0)
   await click(page,'删除食物 1')
+  await expect(empty).toHaveText('午餐暂无记录')
   await expect(button(page,'添加卤蛋')).toBeEnabled()
   await click(page,'收起')
   await click(page,'添加米饭')
@@ -521,7 +534,7 @@ test('最近吃过按饮食日期去重，跨餐次多选并换算，保存不�
   await expect(row(page,'早餐').locator('.food-label')).toHaveText(['米饭 60 克'])
 })
 
-test('最近吃过保留手填和图文草稿，离开时不误记',async({page})=>{
+test('最近添加保留手填和图文草稿，离开时不误记',async({page})=>{
   await seed(page,[photoMeal])
   await click(page,'记饮食')
   await click(page,'手动录入')
@@ -538,4 +551,79 @@ test('最近吃过保留手填和图文草稿，离开时不误记',async({page}
   await click(page,'放弃')
   await expect(page.locator('.meal-record')).toHaveCount(1)
   await expect(page.locator('.food-label')).toHaveCount(4)
+})
+
+test('首页真实触屏滑动切换日期，纵向、短距离、弹窗和日期边界不会误触',async({page})=>{
+  await seed(page,[photoMeal,meal('prev','2026-12-29','午餐',[milk])])
+  const session=await page.context().newCDPSession(page)
+  async function swipe(x:number,y:number,dx:number,dy=0) {
+    for(let i=0;i<=8;i++) {
+      await session.send('Input.dispatchTouchEvent',{
+        type:i===0?'touchStart':'touchMove',touchPoints:[{x:x+dx*i/8,y:y+dy*i/8}],
+      })
+    }
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  }
+  const date=page.locator('time')
+  await swipe(290,210,-180)
+  await expect(date).toHaveAttribute('datetime',today)
+  await swipe(90,210,30)
+  await swipe(90,380,70,-150)
+  await expect(date).toHaveAttribute('datetime',today)
+  const box=await page.locator('.meal-row').boundingBox()
+  await swipe(65,box!.y+18,215,8)
+  await expect(date).toHaveAttribute('datetime','2026-12-29')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.food-label')).toHaveText('牛奶 250 克')
+  await expect(page.locator('.macro.protein b')).toHaveText('8')
+  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0)
+  await swipe(290,195,-202)
+  await expect(date).toHaveAttribute('datetime',today)
+  await expect(page.locator('.macro.protein b')).toHaveText('34.2')
+  await click(page,'日历')
+  await expect(page.locator('.calendar-sheet')).toBeVisible()
+  await page.locator('.calendar-sheet').evaluate(async el=>{await Promise.all(el.getAnimations().map(a=>a.finished))})
+  await swipe(70,620,190)
+  await click(page,'关闭日历')
+  await expect(date).toHaveAttribute('datetime',today)
+  await click(page,'编辑加餐')
+  await expect(page.locator('.saved-item')).toBeVisible()
+  await swipe(72,285,178)
+  await expect(page.locator('.saved-item')).toBeVisible()
+  await click(page,'返回')
+  await expect(date).toHaveAttribute('datetime',today)
+  await page.mouse.move(70,230)
+  await page.mouse.down()
+  await page.mouse.move(295,230,{steps:8})
+  await page.mouse.up()
+  await expect(date).toHaveAttribute('datetime','2026-12-29')
+  await expect(page.locator('.food-label')).toHaveText('牛奶 250 克')
+  await expect(page.locator('.topbar')).toBeInViewport({ratio:1})
+  await shot(page,'swipe')
+})
+
+test('已保存餐食与可选单列食物分区，编辑卡片统一底色',async({page})=>{
+  await seed(page,[photoMeal])
+  await click(page,'编辑加餐')
+  const items=page.locator('.recent-list button')
+  await expect(items).toHaveCount(4)
+  const layout=await items.evaluateAll(nodes=>nodes.map(el=>{
+    const box=el.getBoundingClientRect()
+    const name=el.querySelector('.recent-name')!.getBoundingClientRect()
+    const unit=el.querySelector('.recent-weight')!.getBoundingClientRect()
+    const plus=el.querySelector('.recent-mark')!.getBoundingClientRect()
+    return {y:box.y,h:box.height,right:box.right-plus.right,below:unit.y>=name.bottom}
+  }))
+  for(const [i,item] of layout.entries()) {
+    expect(item.h).toBeLessThan(60)
+    expect(item.right).toBeLessThan(5)
+    expect(item.below).toBe(true)
+    if(i)expect(item.y).toBeGreaterThanOrEqual(layout[i-1].y+layout[i-1].h)
+  }
+  await expect(page.locator('.saved-item')).toHaveCSS('background-color','rgb(212, 245, 231)')
+  await expect(page.locator('.empty-meal')).toHaveCount(0)
+  await page.locator('.edit-record').click()
+  await expect(page.locator('.food-card')).toHaveCount(4)
+  const colors=await page.locator('.food-card').evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundColor))
+  expect(new Set(colors).size).toBe(1)
 })

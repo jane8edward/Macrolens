@@ -6,6 +6,7 @@ import { useBackHandler } from './backNav'
 import { db } from './db'
 import { dailyTotal, dateKey,
   type Meal, type MealType, type Draft } from './nutrition'
+import { useDaySwipe } from './useDaySwipe'
 import { Calendar } from './FoodCalendar'
 import { MealDock, MealList } from './MealActions'
 import { Entry } from './Entry'
@@ -56,6 +57,7 @@ export function App() {
     setHistoryDay(value === today ? undefined : value)
     window.scrollTo(0,0)
   }
+  const swipe=useDaySwipe(day,today,selectDay)
   const [entry, setEntry] = useState<{type: MealType; day: string; demo?:boolean}>()
   const [notice, setNotice] = useState<{text:string; deleted?:Meal}>()
   function notify(text:string,deleted?:Meal) { setNotice({text,deleted}) }
@@ -91,11 +93,11 @@ export function App() {
     {notice.deleted && <button type="button" onClick={undoDelete}>撤销</button>}
   </div>
   return <div className="shell">
-    <main className={settings ? 'preferences' : 'diary'}>
+    <main className={settings ? 'preferences' : 'diary'} {...(settings ? {} : swipe)}>
       <header className="topbar">
         {settings && <button aria-label="返回首页" onClick={()=>showSettings(false)}><ChevronLeft size={20}/></button>}
         <h1>{settings ? '设置' : '我的饮食'}</h1>
-        {!settings && <button aria-label="设置" onClick={()=>showSettings(true)}><Settings size={19} strokeWidth={1.8}/></button>}
+        {!settings && <button aria-label="设置" onClick={()=>showSettings(true)}><Settings size={17} strokeWidth={1.8}/></button>}
       </header>
       {plan===null && <p role="alert">无法读取目标，请检查浏览器本地存储权限。</p>}
       {settings ? <Preferences demo={()=>setEntry({type:'午餐',day,demo:true})} plan={plan} basis={basis} setBasis={value => {

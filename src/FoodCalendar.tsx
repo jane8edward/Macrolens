@@ -31,9 +31,9 @@ function Month({today,day,onDay,proteinGoal,close}:Props & {close:()=>void}) {
     onClick={e=>{ if(e.target===modal.current)close() }}>
     <section className="month" aria-label="月历">
       <div className="month-head">
-        <button aria-label="上个月" disabled={month==='0001-01'} onClick={()=>setCursor(shiftMonth(cursor,-1,today))}><ChevronLeft size={20}/></button>
+        <button aria-label="上个月" disabled={month==='0001-01'} onClick={()=>setCursor(shiftMonth(cursor,-1,today))}><ChevronLeft size={18}/></button>
         <h2 aria-live="polite">{month.slice(0,4)}年{Number(month.slice(5))}月</h2>
-        <button aria-label="下个月" disabled={month>=today.slice(0,7)} onClick={()=>setCursor(shiftMonth(cursor,1,today))}><ChevronRight size={20}/></button>
+        <button aria-label="下个月" disabled={month>=today.slice(0,7)} onClick={()=>setCursor(shiftMonth(cursor,1,today))}><ChevronRight size={18}/></button>
         <button className="dismiss" aria-label="关闭日历" onClick={close}><X size={18}/></button>
       </div>
       <div className="week" aria-hidden="true">
@@ -75,11 +75,11 @@ export function Calendar(props:Props) {
   const label = day===today ? '今日' :
     (year===today.slice(0,4) ? '' : year+'年') + Number(day.slice(5,7))+'月'+Number(day.slice(8))+'日'
   return <div className="date-bar">
-    <button aria-label="前一天" disabled={day==='0001-01-01'} onClick={()=>onDay(shiftDay(day,-1))}><ChevronLeft size={20}/></button>
+    <button aria-label="前一天" disabled={day==='0001-01-01'} onClick={()=>onDay(shiftDay(day,-1))}><ChevronLeft size={18}/></button>
     <button className="date-picker" aria-haspopup="dialog" aria-expanded={open} aria-label="日历" onClick={()=>setOpen(true)}>
-      <time dateTime={day}>{label}</time>
+      <time dateTime={day} aria-live="polite">{label}</time>
     </button>
-    <button aria-label="后一天" disabled={day>=today} onClick={()=>onDay(shiftDay(day,1))}><ChevronRight size={20}/></button>
+    <button aria-label="后一天" disabled={day>=today} onClick={()=>onDay(shiftDay(day,1))}><ChevronRight size={18}/></button>
     {open && <Month {...props} close={()=>setOpen(false)} onDay={date=>{setOpen(false);onDay(date)}}/>}
   </div>
 }

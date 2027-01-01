@@ -34,7 +34,7 @@ export class Diary extends Dexie {
       const key=foodKey(name)
       const other=await this.library.where('key').equals(key).first()
       if(other && other.id!==previous?.id)
-        throw new LibraryError('我的食物中已有同名食物，请更换名称或在「管理」中修改。')
+        throw new LibraryError('已存在同名自定义食物，请更换名称或在「管理」中修改。')
       const food:Food={name,grams:value.grams,...(value.unit && {unit:value.unit}),source:'manual',...quantify(value)}
       const item:LibraryItem={food,key,id:previous?.id ?? crypto.randomUUID(),
         updatedAt:Date.now(),revision:(previous?.revision ?? 0)+1}

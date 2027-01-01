@@ -44,7 +44,7 @@ export function NutritionEditor({initial,adding,samples,library,apply,close}:Pro
   const value=parseKeepingNutrition(row)
   const scaled=!!(row.estimate || row.recent || row.original)
   const reweigh=renamed(row) && !!row.name.trim() && !row.grams
-  const title=library ? (adding ? '新增食物' : '编辑我的食物') : adding ? '添加食物' : '编辑食物'
+  const title=library ? (adding ? '新增食物' : '编辑自定义食物') : adding ? '添加食物' : '编辑食物'
   const amountLabel=library ? '默认份量' : row.unit ? '容量' : '重量'
   const dismiss=()=>{if(!saving) close()}
   useEffect(()=>{
@@ -188,7 +188,7 @@ export function NutritionEditor({initial,adding,samples,library,apply,close}:Pro
         {note && <p className="sheet-hint estimate-note" role="status">{note}</p>}
         {!library && !samples && !row.libraryId && <label className="favorite-food">
           <input type="checkbox" checked={starred} disabled={working} onChange={e=>{setStarred(e.target.checked);setError('')}}/>
-          存入我的食物{starred && <small>确认后单独保存</small>}
+          存入自定义食物{starred && <small>确认后单独保存</small>}
         </label>}
         {progress ? <div key="progress" className="estimate-row">
           <span role="status"><LoaderCircle size={16} className="animate-spin"/>{progress}</span>

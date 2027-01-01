@@ -29,7 +29,7 @@ function DeleteFood({item,close}:{item:LibraryItem;close:()=>void}) {
   }
   return <dialog className="meal-sheet" ref={ref} aria-label="删除库中食物" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
     <div>
-      <h2 className="break-all">从我的食物中删除「{item.food.name}」？</h2>
+      <h2 className="break-all">从自定义食物中删除「{item.food.name}」？</h2>
       <p className="sheet-hint">已有记录和本餐草稿都会保留。</p>
       {error && <p role="alert">{error}</p>}
       <div className="action-row">
