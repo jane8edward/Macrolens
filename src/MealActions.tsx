@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronRight, ConciergeBell, X } from 'lucide-react'
 import { useBackHandler } from './backNav'
 import { db, StaleMeal } from './db'
@@ -82,6 +82,7 @@ export function MealDock({onOpen}:MealOpener) {
 }
 
 export function MealList({meals,onOpen}:MealOpener & {meals:Meal[]}) {
+  const id=useId()
   if (!meals.length) return <EmptyDiary/>
   return <section className="meal-list" aria-label="已记录餐次">
     {mealTypes.map(type=>{
@@ -89,10 +90,10 @@ export function MealList({meals,onOpen}:MealOpener & {meals:Meal[]}) {
       if (!entries.length) return null
       const totals=sum(entries.map(entry=>entry.totals))
       return <article className="meal" key={type} aria-label={type}>
-        <button className="meal-row" onClick={()=>onOpen(type)} aria-label={'编辑'+type} aria-describedby={'totals-'+type}>
+        <button className="meal-row" onClick={()=>onOpen(type)} aria-label={'编辑'+type} aria-describedby={id+type}>
           <span className="meal-badge"><MealIcon type={type}/></span>
           <b>{type}</b>
-          <span className="meal-totals" id={'totals-'+type}>
+          <span className="meal-totals" id={id+type}>
             <span>碳水 <strong>{fmt(totals.carbs)}g</strong></span>
             <span>蛋白质 <strong>{fmt(totals.protein)}g</strong></span>
             <span>脂肪 <strong>{fmt(totals.fat)}g</strong></span>

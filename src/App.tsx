@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronLeft, Settings } from 'lucide-react'
 import { useBackHandler } from './backNav'
 import { db } from './db'
-import { dailyTotal, dateKey,
+import { dailyTotal, dateKey, shiftDay,
   type Meal, type MealType, type Draft } from './nutrition'
 import { useDaySwipe } from './useDaySwipe'
 import { Calendar } from './FoodCalendar'
@@ -57,7 +57,6 @@ export function App() {
     setHistoryDay(value === today ? undefined : value)
     window.scrollTo(0,0)
   }
-  const swipe=useDaySwipe(day,today,selectDay)
   const [entry, setEntry] = useState<{type: MealType; day: string; demo?:boolean}>()
   const [notice, setNotice] = useState<{text:string; deleted?:Meal}>()
   function notify(text:string,deleted?:Meal) { setNotice({text,deleted}) }
@@ -72,7 +71,11 @@ export function App() {
   }
   const [basis, setBasis] = useState<Draft['basis']>(() =>
     localStorage.getItem('meal-basis') === '100g' ? '100g' : 'portion')
-  const meals = useLiveQuery(() => db.forDay(day).catch(() => null), [day])
+  // The last live result already contains the next page during a one-day turn.
+  // A calendar jump outside this window must never show another day's meals.
+  const days = useLiveQuery(() => db.aroundDay(day,today).catch(() => null), [day,today])
+  const meals = days===null ? null : days?.get(day)
+  const {track,preview,targetDay,handlers}=useDaySwipe(day,today,selectDay,!!entry || settings)
   const plan = useLiveQuery(()=>db.goals().catch(()=>null))
   useEffect(() => {
     if (!notice) return
@@ -85,15 +88,17 @@ export function App() {
   }
   useBackHandler(settings, () => showSettings(false))
   function openMeal(type: MealType) {
+    const selected=targetDay()
+    if(selected!==day) selectDay(selected)
     setNotice(undefined)
-    setEntry({type, day})
+    setEntry({type,day:selected})
   }
   const toast = notice && <div className={'toast' + (notice.deleted ? ' undo' : '')} role="status">
     <Check size={18}/>{notice.text}
     {notice.deleted && <button type="button" onClick={undoDelete}>撤销</button>}
   </div>
   return <div className="shell">
-    <main className={settings ? 'preferences' : 'diary'} {...(settings ? {} : swipe)}>
+    <main className={settings ? 'preferences' : 'diary'} {...(settings ? {} : handlers)}>
       <header className="topbar">
         {settings && <button aria-label="返回首页" onClick={()=>showSettings(false)}><ChevronLeft size={20}/></button>}
         <h1>{settings ? '设置' : '我的饮食'}</h1>
@@ -103,15 +108,24 @@ export function App() {
       {settings ? <Preferences demo={()=>setEntry({type:'午餐',day,demo:true})} plan={plan} basis={basis} setBasis={value => {
         localStorage.setItem('meal-basis', value)
         setBasis(value)
-      }}/> : <>
-        <div className="dashboard">
-          <Calendar day={day} today={today} onDay={selectDay} proteinGoal={plan?.[plan.mode].protein}/>
-          {meals === null ? <p role="alert">无法读取本地数据，请允许浏览器存储网站数据后刷新。</p> :
-            meals === undefined ? <p role="status">正在读取记录…</p> :
-              <Summary totals={dailyTotal(meals,day)} plan={plan ?? undefined} onGoals={()=>showSettings(true)}/>}
+      }}/> : <div className="day-window">
+        <div className="day-track" ref={track}>
+          {(preview ? [-1,0,1] : [0]).map(offset=>{
+            if((offset<0 && day==='0001-01-01') || (offset>0 && day===today)) return null
+            const date=offset ? shiftDay(day,offset) : day
+            const records=days?.get(date)
+            return <div key={date} className="day-panel" inert={!!offset} aria-hidden={offset ? true : undefined} data-offset={offset}>
+              <div className="dashboard">
+                <Calendar day={date} today={today} onDay={selectDay} proteinGoal={plan?.[plan.mode].protein}/>
+                {days===null ? <p role="alert">无法读取本地数据，请允许浏览器存储网站数据后刷新。</p> :
+                  !records ? <p role="status">正在读取记录…</p> :
+                    <Summary totals={dailyTotal(records,date)} plan={plan ?? undefined} onGoals={()=>showSettings(true)}/>}
+              </div>
+              {records && <MealList meals={records} onOpen={openMeal}/>}
+            </div>
+          })}
         </div>
-        {meals && <MealList meals={meals.filter(m=>m.date===day)} onOpen={openMeal}/>}
-      </>}
+      </div>}
     </main>
     {!settings && meals && <MealDock onOpen={openMeal}/>}
     {entry && <Entry {...entry} records={meals?.filter(m => m.date===entry.day) ?? []} toast={toast} notify={notify}

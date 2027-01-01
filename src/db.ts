@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { emptyGoals, type Goals } from './goals'
-import { foodKey, quantify, sum, type Food, type Meal, type MealType } from './nutrition'
+import { foodKey, quantify, shiftDay, sum, type Food, type Meal, type MealType } from './nutrition'
 
 export class StaleMeal extends Error {
   constructor() { super('这条记录已在其他页面更改或删除，请返回后重新打开。') }
@@ -62,6 +62,14 @@ export class Diary extends Dexie {
   }
   forDay(date: string) {
     return this.meals.where('date').equals(date).sortBy('createdAt')
+  }
+  async aroundDay(day:string, today:string) {
+    const first=day==='0001-01-01' ? day : shiftDay(day,-1)
+    const last=day===today ? day : shiftDay(day,1)
+    const days=new Map<string,Meal[]>([[first,[]],[day,[]],[last,[]]])
+    const rows=await this.meals.where('date').between(first,last,true,true).sortBy('createdAt')
+    for(const row of rows) days.get(row.date)!.push(row)
+    return days
   }
   async recentFoods(limit=30):Promise<Food[]> {
     // The date index orders days, but IDs within each day are random. Finish

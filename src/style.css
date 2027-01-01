@@ -65,7 +65,13 @@ h2 { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600 
 .meter { width:75%; margin:8px 0 6px; height:4px; background:#ececec; border-radius:8px }
 .meter span { display:block; height:100%; border-radius:inherit; background:#a9d34e }
 .panel, .meal, .empty-diary { background:white; border-radius:15px }
-.diary { padding-bottom:calc(88px + var(--safe)); touch-action:pan-y pinch-zoom; user-select:none }
+.diary { --side:18px; padding-inline:var(--side); padding-bottom:calc(88px + var(--safe)); touch-action:pan-y pinch-zoom; user-select:none }
+.day-window { flex:1; display:grid; grid-template-columns:minmax(0,1fr); margin-inline:calc(-1 * var(--side)); overflow:clip }
+.day-track { position:relative }
+.day-panel { padding-inline:var(--side) }
+.day-panel[inert] { position:absolute; top:var(--preview-top,0); width:100%; pointer-events:none }
+.day-panel[data-offset="-1"] { left:-100% }
+.day-panel[data-offset="1"] { left:100% }
 .meal-dock {
   position:fixed; bottom:0; left:50%; transform:translateX(-50%); z-index:4;
   width:min(100%,480px); padding:14px 24px calc(18px + var(--safe));
@@ -191,6 +197,7 @@ fieldset input::placeholder { color:#a3a3a3 }
 .discard button { padding:9px 15px; margin-top:16px; border-radius:12px; background:#efefef; color:#333; font-size:13.5px }
 .discard button:last-child { background:var(--accent); color:white }
 @media (max-width:360px) {
+  .diary { --side:12px }
   main,.editor-body,.editor-bottom { padding-inline:12px }
   .panel { padding:13px }
   .meal-row { gap:7px; padding:9px 12px }

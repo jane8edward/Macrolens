@@ -30,7 +30,7 @@ test('网页标题、图标和设置页显示同一版本的餐记', async ({pag
   await button(page,'设置').click()
   const label=page.locator('.version')
   await label.scrollIntoViewIfNeeded()
-  await expect(label).toHaveText('餐记 · 0.9.2')
+  await expect(label).toHaveText('餐记 · 0.9.3')
   const icon=label.locator('img')
   await expect(icon).toHaveAttribute('src','/icon.png')
   await expect.poll(()=>icon.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
